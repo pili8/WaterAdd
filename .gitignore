@@ -1,0 +1,25 @@
+# Arduino IDE 构建产物
+build/
+*.hex
+*.elf
+*.bin
+*.o
+*.d
+*.lst
+*.map
+
+# Arduino IDE 临时文件
+*.ino.cpp
+
+# 编辑器/IDE
+.vscode/
+*.code-workspace
+.idea/
+
+# 操作系统
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 敏感配置（如果以后用 config.h 方案）
+config.h

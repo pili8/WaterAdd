@@ -1,0 +1,280 @@
+
+
+//=========================按键1=========================================
+
+void attachKEY1() {  //短按
+  dzji_up(2);        //舵机抬起复位，0完成烧水，1中途停止，2中止并语音
+  beep(100);         //蜂鸣器
+  //  int currentAngle = myservo1.read();  // 读取舵机当前角度
+  //   if (currentAngle != up) {  // 如果舵机当前角度不是复位角度，说明舵机正在工作
+  //     dzji_up(2);  //舵机抬起复位，0中途停止，1,完成烧水，2中止并语音
+  //       send_cmd[2] = 0x01;  // 编号  语音：已停止
+  //   ESPserial.write(send_cmd, 7);
+  //   } else {  // 如果舵机当前角度是复位角度，说明舵机没有工作
+  //     //童锁
+  //   }
+}
+
+void attachDoubleClickKEY1() {  //双击
+  beep(200);
+  dzji_down(uvww_didh, 0);  //低档放水，不加热
+}
+
+
+void attachDuringLongPressKEY1() {  //长按
+  beep(400);
+  dzji_down(uvww_didh, 1);  //低档放水，加热
+}
+//=========================按键2=========================================
+
+void attachKEY2() {  //短按
+  dzji_up(2);        //舵机抬起复位
+  beep(100);         //蜂鸣器
+}
+
+void attachDoubleClickKEY2() {  //双击
+  beep(200);
+  dzji_down(uvww_gcdh, 0);  //高档放水，不加热
+}
+
+void attachDuringLongPressKEY2() {  //长按
+  beep(400);
+  dzji_down(uvww_gcdh, 1);
+}
+
+//=========================按键KEY12，烧水壶=========================================
+//长按开始，水壶放下
+void attachLongPressStart12() {
+  beep(100);
+  OLED(5, 1000);  //显示(停留xx毫秒)，1计时，2取消，3提醒，4图示，5,烧水壶,6加热
+}
+
+//长按结束，水壶拿出
+void attachLongPressStop12() {
+  beep(100);
+  dzji_up(1);  //舵机抬起复位，0完成烧水，1停止，2中止并语音
+}
+
+
+//=========================按键KEY13，雷达=========================================
+//长按开始
+void attachLongPressStart13() {
+  if (lwda == 1) {    //允许雷达工作
+    if (yzuv == 1) {  //水壶有水
+      OLED(10, 8000);
+      lwda = 0;
+      tixk(20, 50, 50, 0);  // x秒之后标记下次雷达工作
+    }
+  }
+}
+
+//长按结束
+void attachLongPressStop13() {
+}
+
+void KEY_OneButton() {
+  KEY1.attachClick(attachKEY1);
+  KEY1.attachDoubleClick(attachDoubleClickKEY1);
+  KEY1.attachDuringLongPress(attachDuringLongPressKEY1);
+  KEY2.attachClick(attachKEY2);
+  KEY2.attachDoubleClick(attachDoubleClickKEY2);
+  KEY2.attachDuringLongPress(attachDuringLongPressKEY2);
+
+  KEY12.attachLongPressStart(attachLongPressStart12);
+  KEY12.attachLongPressStop(attachLongPressStop12);
+  KEY13.attachLongPressStart(attachLongPressStart13);
+  KEY13.attachLongPressStop(attachLongPressStop13);
+}
+
+
+
+
+void jiui()  // 显示器输出 计时
+{
+  jishi++;
+  u8g2.clearBuffer();                     // 清空显存
+  u8g2.setFont(u8g2_font_logisoso62_tn);  // 【数字图案】
+  u8g2.setCursor(30, 63);
+  u8g2.println(jishi);  // 显示
+  u8g2.sendBuffer();
+}
+
+void OLED(int OLED_do, int ms)  // 显示模式，停留时长xx毫秒，0表示一直显示
+{
+  OLED_ticker.detach();
+  if (OLED_do == 1) {                   // 显示屏计时
+    jishi = 0;                          // 清零计时器
+    jiui_ticker.attach_ms(1000, jiui);  // 每隔一秒钟调用函数一次
+  } else {
+    u8g2.clearBuffer();  // 清空显存
+    switch (OLED_do) {   // 屏幕显示内容
+      case 2:
+        u8g2.drawXBMP(32, 0, 64, 64, logo_2);  // 【标志logo图案】显示图案64*64
+        break;
+      case 3:
+        u8g2.drawXBMP(32, 0, 64, 64, heuv_3);  // 【提醒喝水】
+        break;
+
+      case 4:
+        u8g2.drawXBMP(32, 0, 64, 64, uibd_4);  // 加热失败
+        break;
+
+      case 5:
+        u8g2.drawXBMP(32, 0, 64, 64, uvhu_5);  // 【烧水壶图案】
+        break;
+
+      case 6:
+        u8g2.drawXBMP(32, 0, 64, 64, jxre_6);  // 【加热图案】
+        break;
+
+      case 7:
+        u8g2.drawXBMP(32, 0, 64, 64, yzuv_7);  // 水壶有水
+        break;
+      case 8:
+        u8g2.drawXBMP(32, 0, 64, 64, gztz_8);  // 狗头图案
+        break;
+      case 9:
+        u8g2.drawXBMP(32, 0, 64, 64, xnlm_9);  // 【笑脸图案】
+        break;
+      case 10:
+        u8g2.drawXBMP(32, 0, 64, 64, kafw_10);  // 【咖啡图案】
+        break;
+    }
+    u8g2.sendBuffer();  // 发送内容到屏幕
+    if (ms != 0) {
+      OLED_ticker.once_ms(ms, []() {
+        u8g2.clearBuffer();
+        u8g2.sendBuffer();  // 清空显存
+      });
+    }
+
+  }  // 显示器输出end
+}
+
+void TX_yuyb(int yuyb) {  // 串口发送，语音播报
+  // TX_yuyb(1); //1已停止，2开始加热，3完成烧水，4无需加水，5放入水壶，6加热失败
+  if (yuyb_on == 1)  // 开启语音播报
+  {
+    switch (yuyb) {
+      case 1:
+        send_cmd[2] = 0x01;
+        break;
+
+      case 2:
+        send_cmd[2] = 0x02;
+        break;
+
+      case 3:
+        send_cmd[2] = 0x03;
+        break;
+
+      case 4:
+        send_cmd[2] = 0x04;
+        break;
+
+      case 5:
+        send_cmd[2] = 0x05;
+        break;
+
+      case 6:
+        send_cmd[2] = 0x06;
+        break;
+
+      case 7:
+        send_cmd[2] = 0x07;
+        break;
+
+      case 8:
+        send_cmd[2] = 0x08;
+        break;
+      case 9:
+        send_cmd[2] = 0x09;
+        break;
+    }
+    ESPserial.write(send_cmd, 7);  // 发送串口数据
+  }
+}
+
+void RX_su() {                       // 串口语音接收
+  if (ESPserial.available() == 5) {  // 长度为5
+    for (int i = 0; i <= 4; i++) {
+      uart_cmd[i] = char(ESPserial.read());
+    }
+    if (uart_cmd[0] == 0xaa && uart_cmd[1] == 0x55 && uart_cmd[3] == 0x55 && uart_cmd[4] == 0xaa) {
+      // Serial.print("check!");
+      // Serial.print(uart_cmd[2],HEX);
+      switch (uart_cmd[2]) {  // 0x01 cmd to get temp   AA 55 01 55 AA
+        case 0x11:            // 语音唤醒：你好饮水机
+          OLED(8, 3000);      // 狗头图案
+          break;
+        case 0x00:  // 语音停止
+          dzji_up(2);
+          break;
+        case 0x01:  // 开始自动烧水
+          dzji_down(uvww_gcdh-1, 1);
+          break;
+        case 0x02:  // 少烧一点水
+          dzji_down(uvww_didh, 1);
+          break;
+        case 0x03:  // 多烧一点水
+          dzji_down(uvww_gcdh, 1);
+          break;
+        case 0x20:           // 语音烧水百分比，
+          dzji_down(10, 1);  // 水位1~10，是否加热01
+          break;
+
+        case 0x21:
+          dzji_down(1, 1);
+          break;
+
+        case 0x22:
+          dzji_down(2, 1);
+          break;
+
+        case 0x23:
+          dzji_down(3, 1);
+          break;
+
+        case 0x24:
+          dzji_down(4, 1);
+          break;
+
+        case 0x25:
+          dzji_down(5, 1);
+          break;
+
+        case 0x26:
+          dzji_down(6, 1);
+          break;
+
+        case 0x27:
+          dzji_down(7, 1);
+          break;
+
+        case 0x28:
+          dzji_down(8, 1);
+          break;
+
+        case 0x29:
+          dzji_down(9, 1);
+          break;
+
+        case 0x31:          // 开始放水|开始自动放水|放水|冷水
+          dzji_down(uvww_gcdh+1, 0);  // 水位1~10，是否加热01
+          break;
+
+        case 0x32:          // 放一点水
+          dzji_down(uvww_didh+1, 0);  // 水位1~10，是否加热01
+          break;
+
+        case 0x33:           // 放一壶水|一壶冷水
+          dzji_down(10, 0);  // 水位1~10，是否加热01
+          break;
+
+        default:
+          // 处理未知命令
+          break;
+      }
+    }
+  }
+}
