@@ -8,6 +8,7 @@ Servo myservo1;  // 设置舵机名称
 #include <SoftwareSerial.h>
 #include <ESP8266WiFi.h>
 #include <ArduinoOTA.h>
+#include "config.h"  // 本地配置（WiFi/OTA 密码），不提交 git
 
 byte uart_cmd[5] = {};           // 接收参数5位
 byte send_cmd[7] = {};           // 发送参数7位
@@ -19,6 +20,7 @@ Ticker jxre_ticker;  // 定时器，舵机按至加热
 Ticker tixk_ticker;  // 定时器，提醒
 Ticker jiui_ticker;  // 定时器，计时器显示
 Ticker OLED_ticker;  // 定时器，屏幕显示
+Ticker safety_ticker;  // 兜底抬起定时器，防止舵机持续按压
 
 OneButton KEY2(0, true);     // 按钮2，触发时低电平
 OneButton KEY1(14, true);    // 按钮1
@@ -34,9 +36,10 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-int down = 85;      // 舵机按下角度
-int down_max = 150;  // 舵机到底角度
+int down = 85;       // 舵机按下角度
+int down_max = 152;  // 舵机到底角度
 int pos = down;      // 舵机临时转动角度
+int dzji_retry = 0;  // 舵机按压重试次数：0=渐进步进，1=甩到130°，2=甩到150°
 
 bool yuyb_on = 1;  // 是否开启语音播报
 int jishi = 0;     // 计时器变量
@@ -51,9 +54,9 @@ int uvww_s = map(uvww_didh, 0, 10, 0, uvww_max);  // 将水位档位映射到实
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, /* reset=*/U8X8_PIN_NONE, /* clock=*/scl, /* data=*/sda);
 // U8G2 初始化头文件//
 
-// TODO: 烧录前替换为你的 WiFi 信息
-const char *ssid = "YOUR_WIFI_SSID";
-const char *password = "YOUR_WIFI_PASSWORD";
+// WiFi 信息从 config.h 读取（本地文件，不提交 git）
+const char *ssid = WIFI_SSID;
+const char *password = WIFI_PASSWORD;
 
 void dzji_down(int uvww, bool jxre)  // 舵机工作
 {
@@ -62,8 +65,10 @@ void dzji_down(int uvww, bool jxre)  // 舵机工作
       uvww_s = map(uvww, 0, 10, 0, uvww_max);  //根据档位，换算秒数
       if (jxre == 1) {
         OLED(6, 0);            //加热图案,0表示一直显示
+        dzji_retry = 0;        // 重置重试计数
         myservo1.write(down);  // 舵机
         jxre_ticker.attach_ms(200, dzji_pos);
+        safety_ticker.once(60, safety_up);  // 60秒兜底抬起
       } else {
         u8g2.clearBuffer();
         u8g2.setFont(u8g2_font_inr49_mf);      // 显示档位
@@ -78,6 +83,7 @@ void dzji_down(int uvww, bool jxre)  // 舵机工作
         dzji_ticker.once(uvww_s + 2, [uvww_s]() {
           dzji_up(0);
         });
+        safety_ticker.once(60, safety_up);  // 60秒兜底抬起
       }
     } else {
       // 【无水壶】
@@ -95,10 +101,17 @@ void dzji_down(int uvww, bool jxre)  // 舵机工作
   }
 }
 
-
-void dzji_pos()  // 转动至加热
+void safety_up()  // 兜底抬起：任何场景下舵机持续按压超过60秒，强制抬起
 {
-  pos += 5;
+  myservo1.write(up);
+  pos = down;
+}
+
+
+void dzji_pos()  // 渐进按压至加热（7°粗调 + 3°精调）
+{
+  int step = (pos < 130) ? 7 : 3;  // 前 7°/次粗调，后 3°/次精调
+  pos += step;
   if ((pos > down_max) || (digitalRead(KEY22Pin) == LOW)) {
     jxre_ticker.detach();                // 停止 ticker
     pos = down;                          // 重置
@@ -109,22 +122,47 @@ void dzji_pos()  // 转动至加热
       dzji_ticker.once(uvww_s, [uvww_s]() {
         dzji_up(0);
       });
-    } else if (digitalRead(KEY22Pin) == HIGH) {  // 最大角度仍然没有加热，则报警
-      dzji_up(1);
-      TX_yuyb(6);  // 加热失败，请手动加热后再试
-      OLED(4, 8000);
-      tixk(1, 600, 600, 3);  // xx秒后开始提醒，时长xx毫秒，间隔xx毫秒，xx次停止
+    } else {  // 第一次渐进失败，进入第二次"甩"模式
+      dzji_retry = 1;
+      dzji_drop_fast(130);
     }
   } else {
-    myservo1.write(pos);//按下后，下次再检测电平
+    myservo1.write(pos);  // 按下后，下次再检测电平
   }
+}
+
+void dzji_drop_fast(int target_angle)  // 甩的方式按压：抬起后直接跳到目标角度
+{
+  myservo1.write(up);  // 先抬起，让按键自然回弹
+  jxre_ticker.once_ms(650, [target_angle]() {  // 650ms 后甩下
+    myservo1.write(target_angle);
+    jxre_ticker.once_ms(600, [target_angle]() {  // 600ms 后检测电平
+      if (digitalRead(KEY22Pin) == LOW) {  // 成功加热
+        TX_yuyb(2);
+        OLED(1, 500);
+        dzji_ticker.once(uvww_s, [uvww_s]() {
+          dzji_up(0);
+        });
+      } else if (target_angle == 130) {  // 第二次失败，尝试最大角度
+        dzji_retry = 2;
+        dzji_drop_fast(150);
+      } else {  // 第三次失败，报错
+        dzji_up(1);
+        TX_yuyb(6);  // 加热失败
+        OLED(4, 8000);
+        tixk(1, 600, 600, 3);
+      }
+    });
+  });
 }
 
 
 void dzji_up(int stop)  // 舵机抬起复位，0完成烧水，1停止，2中止并语音
 {
-  myservo1.write(up);  // 舵机
-  jishi = 0;           // 清零计时器
+  myservo1.write(up);      // 舵机
+  safety_ticker.detach();  // 取消兜底计时（舵机已抬起）
+  pos = down;              // 重置舵机角度，防止 dzji_pos 中途中止后残留中间值
+  jishi = 0;               // 清零计时器
   jxre_ticker.detach();
   dzji_ticker.detach();
   tixk_ticker.detach();
@@ -229,6 +267,7 @@ void setup() {
 
   // OTA设置并启动
   WiFi.begin(ssid, password);
+  unsigned long wifi_start = millis();
   while (WiFi.status() != WL_CONNECTED) {
     u8g2.clearBuffer();  // 清空显存
     for (int j = 1; j <= 2; j += 1)
@@ -241,10 +280,13 @@ void setup() {
       u8g2.sendBuffer();
       delay(200);
     }
+    if (millis() - wifi_start > 45000) break;  // 45秒超时，跳出后继续运行（仅失去 OTA 能力）
   }
-  ArduinoOTA.setHostname("Water Add");
-  ArduinoOTA.setPassword("YOUR_OTA_PASSWORD");  // TODO: 烧录前替换为你的 OTA 密码
-  ArduinoOTA.begin();
+  if (WiFi.status() == WL_CONNECTED) {
+    ArduinoOTA.setHostname("Water Add");
+    ArduinoOTA.setPassword(OTA_PASSWORD);
+    ArduinoOTA.begin();
+  }
 
   TX_yuyb(9);  // 已连接WIFI,语音
   beep(100);

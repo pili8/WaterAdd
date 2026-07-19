@@ -1,4 +1,4 @@
-# Water Add V4.0 — 饮水机外挂
+# Water Add V4.2.1 — 饮水机外挂
 
 基于 ESP8266 的饮水机自动化外挂，通过舵机按压饮水机按键实现自动放水/烧水，配合 OLED 显示、语音播报、雷达感应、按键操作和 OTA 升级。
 
@@ -34,16 +34,13 @@
 
 ## 烧录前配置
 
-1. 修改 [WaterAdd.ino](WaterAdd.ino) 顶部的 WiFi 信息：
+1. 新建 `config.h`（已在 `.gitignore` 中，不会上传 GitHub），填入实际 WiFi 和 OTA 密码：
    ```cpp
-   const char *ssid = "YOUR_WIFI_SSID";
-   const char *password = "YOUR_WIFI_PASSWORD";
+   #define WIFI_SSID "your_wifi_ssid"
+   #define WIFI_PASSWORD "your_wifi_password"
+   #define OTA_PASSWORD "your_ota_password"
    ```
-2. 修改 OTA 密码：
-   ```cpp
-   ArduinoOTA.setPassword("YOUR_OTA_PASSWORD");
-   ```
-3. 根据实际硬件调整 `down`（舵机按下角度）、`down_max`（到底角度）等参数。
+2. 根据实际硬件调整 `down`（舵机按下角度）、`down_max`（到底角度）等参数。
 
 ## 依赖库
 
@@ -64,9 +61,20 @@
 WaterAdd/
 ├── WaterAdd.ino   # 主程序：setup/loop、舵机、计时、蜂鸣器、OLED
 ├── KEY.ino        # 按键回调、OLED 显示、语音串口、命令解析
+├── config.h       # 本地配置（WiFi/OTA 密码，需自行创建，不提交 git）
 └── momo.h         # OLED 图片位图数据
 ```
 
 ## 版本
 
+> 自 v4.2 起采用三位版本号 `4.X.Y`：主版本 4 长期稳定，X 记录功能更新，Y 记录修订。
+
 - **v4.0**（2025-08-12 基线）：首次 git 化版本。包含 WiFi/OTA、水位检测、加热监测、雷达提醒、扩展语音命令等功能。
+- **v4.2.1**（2026-07-19）：
+  - 修复：KEY12 接近开关误响（OneButton 参数调优 + 3 秒保护）
+  - 修复：WiFi 连接 45 秒超时，避免阻塞所有功能
+  - 修复：串口接收改为 `>=5`，避免缓冲区累积导致语音命令偶发失效
+  - 修复：`dzji_up` 重置 `pos`，防止中途停止后残留中间值
+  - 新增：`config.h` 本地配置文件（密码不再硬编码）
+  - 新增：60 秒兜底抬起机制（`safety_ticker`，防止持续按压溢水）
+  - 新增：舵机三重保障按压策略（渐进步进 7°/3° + 甩到 130° + 甩到 150°）

@@ -1,5 +1,7 @@
 
 
+unsigned long last_kettle_event = 0;  // 上次水壶事件时间戳，用于 KEY12 抖动保护
+
 //=========================按键1=========================================
 
 void attachKEY1() {  //短按
@@ -45,14 +47,22 @@ void attachDuringLongPressKEY2() {  //长按
 //=========================按键KEY12，烧水壶=========================================
 //长按开始，水壶放下
 void attachLongPressStart12() {
-  beep(100);
+  bool is_bounce = (millis() - last_kettle_event < 3000);  // 3秒内重复触发，认为是抖动
+  last_kettle_event = millis();
+  if (!is_bounce) {
+    beep(100);
+  }
   OLED(5, 1000);  //显示(停留xx毫秒)，1计时，2取消，3提醒，4图示，5,烧水壶,6加热
 }
 
 //长按结束，水壶拿出
 void attachLongPressStop12() {
-  beep(100);
-  dzji_up(1);  //舵机抬起复位，0完成烧水，1停止，2中止并语音
+  bool is_bounce = (millis() - last_kettle_event < 3000);
+  last_kettle_event = millis();
+  dzji_up(1);  //舵机抬起复位，状态同步必须执行
+  if (!is_bounce) {
+    beep(100);
+  }
 }
 
 
@@ -73,6 +83,9 @@ void attachLongPressStop13() {
 }
 
 void KEY_OneButton() {
+  KEY12.setDebounceTicks(800);  // 接近开关电平消抖，滤掉绝大多数抖动
+  KEY12.setPressTicks(500);     // 长按阈值，水壶场景无单击/双击，可以小一点
+
   KEY1.attachClick(attachKEY1);
   KEY1.attachDoubleClick(attachDoubleClickKEY1);
   KEY1.attachDuringLongPress(attachDuringLongPressKEY1);
@@ -196,7 +209,7 @@ void TX_yuyb(int yuyb) {  // 串口发送，语音播报
 }
 
 void RX_su() {                       // 串口语音接收
-  if (ESPserial.available() == 5) {  // 长度为5
+  if (ESPserial.available() >= 5) {  // 长度至少为5，避免缓冲区累积导致死锁
     for (int i = 0; i <= 4; i++) {
       uart_cmd[i] = char(ESPserial.read());
     }
