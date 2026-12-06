@@ -62,6 +62,7 @@ String cur_op = "";             // "放水" / "放水+加热" / "只加热"
 int cur_op_level = 0;           // 档位
 unsigned long cur_op_start = 0; // 开始时间 millis()
 String cur_op_note = "";        // 附加说明（"（定时）"等）
+bool dzji_heating_ok = false;   // 加热已确认（dzji_pos/dzji_drop_fast 检测到 KEY22 LOW 时置 true）
 
 bool yuyb_on = 1;  // 是否开启语音播报
 int jishi = 0;     // 计时器变量
@@ -72,6 +73,20 @@ bool lwda = 0;     //是否允许雷达开始工作
 int uvww_didh = 4;                                // 水位低档 ，百分比，最大10档
 int uvww_gcdh = 8;                                // 水位高档 ，百分比，最大10档
 int uvww_s = (uvww_didh * uvww_max + 5) / 10;  // 将水位档位映射到实际时间（四舍五入，避免截断）
+
+// 加热检测成功后的统一入口：设标志 → 播报 → 分流（只加热抬起 / 放水+加热继续）
+void dzji_heat_success() {
+  dzji_heating_ok = true;
+  TX_yuyb(2);
+  if (dzji_heat_only) {
+    dzji_up(0);
+  } else {
+    cnt_start(cnt_level, uvww_s, false);
+    dzji_ticker.once_scheduled(uvww_s, [uvww_s]() {
+      dzji_up(0);
+    });
+  }
+}
 
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, /* reset=*/U8X8_PIN_NONE, /* clock=*/scl, /* data=*/sda);
 // U8G2 初始化头文件//
@@ -160,16 +175,7 @@ void dzji_pos()  // 【第一步】渐进按压至加热（7°粗调 + 3°精调
     jxre_ticker.detach();                // 停止 ticker
     pos = down;                          // 重置
     if (digitalRead(KEY22Pin) == LOW) {  // 成功加热
-      TX_yuyb(2);                        // 开始加热
-      if (dzji_heat_only) {              // 只加热：点亮即抬起，进入加热完成监控
-        dzji_up(0);
-      } else {
-        myservo1.write(down);                       // 舵机
-        cnt_start(cnt_level, uvww_s, false);        // 百分比已在按下时显示过，直接进倒计时
-        dzji_ticker.once_scheduled(uvww_s, [uvww_s]() {
-          dzji_up(0);
-        });
-      }
+      dzji_heat_success();
     } else {  // 【第二步】渐进压到极限仍没点燃 → 改用「甩」
       dzji_retry = 1;
       dzji_drop_fast(drop1);
@@ -184,25 +190,24 @@ void dzji_drop_fast(int target_angle)  // 【第二步】甩：抬到复位角�
   myservo1.write(up);  // 先抬起，让按键自然回弹
   drop_ticker.once_ms_scheduled(650, [target_angle]() {  // 650ms 后甩下
     myservo1.write(target_angle);
-    drop_ticker.once_ms_scheduled(600, [target_angle]() {  // 600ms 后检测电平
-      if (digitalRead(KEY22Pin) == LOW) {  // 成功加热
-        TX_yuyb(2);
-        if (dzji_heat_only) {  // 只加热：点亮即抬起，进入加热完成监控
-          dzji_up(0);
-        } else {
-          cnt_start(cnt_level, uvww_s, false);  // 百分比已在按下时显示过，直接进倒计时
-          dzji_ticker.once_scheduled(uvww_s, [uvww_s]() {
-            dzji_up(0);
-          });
-        }
-      } else if (target_angle == drop1) {  // 第 1 档没按到 → 再甩第 2 档
-        dzji_retry = 2;
-        dzji_drop_fast(drop2);
-      } else {  // 渐进 + 两档甩都按不到 → 报错
-        dzji_up(1);
-        TX_yuyb(6);  // 加热失败
-        OLED(4, 8000);
-        tixk(1, 600, 600, 3);
+    drop_ticker.once_ms_scheduled(600, [target_angle]() {  // 600ms 后第一次检测
+      if (digitalRead(KEY22Pin) == LOW) {
+        dzji_heat_success();
+      } else {
+        // 第一次没查到，再等 600ms 查第二次（红灯可能亮得慢）
+        drop_ticker.once_ms_scheduled(600, [target_angle]() {  // 再等 600ms 第二次检测
+          if (digitalRead(KEY22Pin) == LOW) {
+            dzji_heat_success();
+          } else if (target_angle == drop1) {  // 第 1 档没按到 → 再甩第 2 档
+            dzji_retry = 2;
+            dzji_drop_fast(drop2);
+          } else {  // 渐进 + 两档甩都按不到 → 报错
+            dzji_up(1);
+            TX_yuyb(6);  // 加热失败
+            OLED(4, 8000);
+            tixk(1, 600, 600, 3);
+          }
+        });
       }
     });
   });
@@ -211,6 +216,7 @@ void dzji_drop_fast(int target_angle)  // 【第二步】甩：抬到复位角�
 
 void dzji_up(int stop)  // 舵机抬起复位，0完成烧水，1停止，2中止并语音
 {
+  log_event("调试: dzji_up(" + String(stop) + ") KEY22=" + String(digitalRead(KEY22Pin) == LOW ? "亮" : "灭") + " flag=" + String(dzji_heating_ok ? "有" : "无"));
   if (stop == 2) {
     log_complete("用户停止");
   } else if (stop == 1) {
@@ -235,11 +241,14 @@ void dzji_up(int stop)  // 舵机抬起复位，0完成烧水，1停止，2中�
   OLED(2, 800);
   if (stop == 0) {
     yzuv = 1;                          // 水壶有水
-    if (digitalRead(KEY22Pin) == LOW)  // 检测到正在加热，监测加热完成
+    // 加热已确认（标志）或当前红灯亮着 → 启动 jiui2 监控
+    // 标志来自 dzji_pos/dzji_drop_fast 的检测，避免二次读取误判
+    if (dzji_heating_ok || digitalRead(KEY22Pin) == LOW)
     {
       jishi = 0;                                // 清零计时器
       jiui_ticker.attach_ms_scheduled(1000, jiui2);  // 每隔一秒钟调用函数一次
     }
+    dzji_heating_ok = false;  // 用完复位
   } else {
     yzuv = 0;  // 中止，水壶无水
     if (stop == 2) {
