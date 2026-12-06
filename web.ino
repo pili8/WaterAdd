@@ -90,7 +90,7 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;heigh
 input[type=number]{background:var(--card);color:var(--txt);border:1px solid var(--bd2);border-radius:6px;padding:8px 6px;text-align:center;font-family:inherit;font-size:1.05em;font-weight:600;width:100%;outline:none;transition:border-color .2s;-moz-appearance:textfield}
 input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
 input[type=number]:focus{border-color:var(--blue)}
-.logs{font-family:Menlo,Consolas,monospace;font-size:.64em;color:var(--txt2);line-height:2;background:var(--bg);border-radius:6px;padding:10px 12px;max-height:160px;overflow-y:auto;border:1px solid var(--bd)}
+.logs{font-family:Menlo,Consolas,monospace;font-size:.64em;color:var(--txt2);line-height:2;background:var(--bg);border-radius:6px;padding:10px 12px;max-height:160px;overflow-y:auto;border:1px solid var(--bd);white-space:pre-wrap}
 .sv{font-size:2.4em;font-weight:800;text-align:center;letter-spacing:-.03em;padding:2px 0 8px}
 .adj{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
 .adj .btn{min-height:34px;padding:2px;font-size:.74em;border-radius:6px}
@@ -152,12 +152,11 @@ input[type=number]:focus{border-color:var(--blue)}
 <div class="st"><div class="v" style="color:var(--blue);font-size:.92em" id="b_cnt">--</div><div class="l">烧水次数</div></div>
 <div class="st"><div class="v" style="color:var(--grn);font-size:.92em" id="b_ratio">--</div><div class="l">烧水比</div></div>
 </div>
-<div style="text-align:center;font-size:.6em;color:var(--txt3);margin-bottom:8px">烧水比 = 烧水时间 &#247; 放水时间 &#183; 越用越准</div>
-<div class="logs" id="logbox">加载中...</div>
-<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)">
-<a href="javascript:void(0)" style="font-size:.66em;color:var(--txt2);text-decoration:underline" onclick="loadLog()">刷新</a>
-<a href="javascript:void(0)" style="font-size:.66em;color:var(--red);text-decoration:underline" onclick="clearLog()">清除所有记录</a>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+<span style="font-size:.6em;color:var(--txt3)">烧水比 = 烧水时间 &#247; 放水时间 &#183; 越用越准</span>
+<a href="javascript:void(0)" style="font-size:.6em;color:var(--red);text-decoration:underline;flex-shrink:0;margin-left:8px" onclick="clearLog()">清除记录</a>
 </div>
+<div class="logs" id="logbox">加载中...</div>
 </div>
 </div>
 <div class="sect" id="sect_set">
