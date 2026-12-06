@@ -2,21 +2,41 @@
 
 unsigned long last_kettle_event = 0;  // 上次水壶事件时间戳，用于 KEY12 抖动保护
 
-// 显示时钟（短按/雷达共用）：有水显示"水已烧好"+时间，没水只显示时间，10 秒后灭屏
-void showClock() {
-  if (!ntp_is_valid()) return;  // 没有网络时间就不显示
-  u8g2.clearBuffer();
-  if (yzuv == 1) {
-    u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
-    u8g2.drawUTF8(24, 14, "水已烧好");
+// 时钟显示（短按/雷达共用）：三层防闪机制——续命 + 冷却 + 按键豁免
+// ① 屏幕已亮 → 只重置 10 秒定时器（不重画，人在旁边常亮不闪）
+// ② 雷达触发时冷却 60 秒（灭屏后 60 秒内不再亮，防 30 秒一闪）
+// ③ 短按按键不受冷却限制（主动看时间随时可以）
+bool clock_on_screen = false;          // 时钟正在显示
+unsigned long radar_cooldown_until = 0; // 雷达冷却截止时间（millis）
+const unsigned long RADAR_COOLDOWN = 60000; // 60 秒冷却
+
+void showClock(bool from_radar) {
+  if (from_radar) {
+    // 雷达触发：检查冷却期
+    if (millis() < radar_cooldown_until) return;
+    radar_cooldown_until = millis() + RADAR_COOLDOWN;
   }
-  u8g2.setFont(u8g2_font_logisoso32_tn);
-  String ts = ntp_time_str();
-  int tw = u8g2.getStrWidth(ts.c_str());
-  u8g2.setCursor(max(0, (128 - tw) / 2), 58);
-  u8g2.print(ts);
-  u8g2.sendBuffer();
+  if (!ntp_is_valid()) return;  // 没有网络时间就不显示
+
+  if (!clock_on_screen) {
+    // 屏幕没亮 → 画时钟
+    u8g2.clearBuffer();
+    if (yzuv == 1) {
+      u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
+      u8g2.drawUTF8(24, 14, "水已烧好");
+    }
+    u8g2.setFont(u8g2_font_logisoso32_tn);
+    String ts = ntp_time_str();
+    int tw = u8g2.getStrWidth(ts.c_str());
+    u8g2.setCursor(max(0, (128 - tw) / 2), 58);
+    u8g2.print(ts);
+    u8g2.sendBuffer();
+    clock_on_screen = true;
+  }
+  // 续命：无论刚画还是已亮着，都重置 10 秒灭屏定时器
+  OLED_ticker.detach();
   OLED_ticker.once_ms_scheduled(10000, []() {
+    clock_on_screen = false;
     if (!work_busy()) {
       u8g2.clearBuffer();
       u8g2.sendBuffer();
@@ -26,11 +46,11 @@ void showClock() {
 
 //=========================按键1=========================================
 
-void attachKEY1() {  //短按：有任务→停止并播报；空闲→显示时钟
+void attachKEY1() {  //短按：有任务→停止并播报；空闲→显示时钟（不受冷却限制）
   if (work_busy()) {
     dzji_up(2);  //舵机抬起复位，0完成烧水，1中途停止，2中止并语音
   } else {
-    showClock();
+    showClock(false);
   }
   beep(100);  //蜂鸣器
   //  int currentAngle = myservo1.read();  // 读取舵机当前角度
@@ -59,11 +79,11 @@ void attachDuringLongPressKEY1() {  //长按保持：蜂鸣反馈（动作已在
 }
 //=========================按键2=========================================
 
-void attachKEY2() {  //短按：有任务→停止并播报；空闲→显示时钟
+void attachKEY2() {  //短按：有任务→停止并播报；空闲→显示时钟（不受冷却限制）
   if (work_busy()) {
     dzji_up(2);  //舵机抬起复位
   } else {
-    showClock();
+    showClock(false);
   }
   beep(100);  //蜂鸣器
 }
@@ -107,50 +127,19 @@ void attachLongPressStop12() {
 //=========================按键KEY13，雷达=========================================
 //长按开始
 void attachLongPressStart13() {
-  if (lwda == 1) {    //允许雷达工作
-    if (yzuv == 1) {  //水壶有水
-      // 先显示原有的喝水提醒图标（8 秒），再显示时间 + 状态（10 秒后灭屏）
-      OLED(10, 8000);
-      lwda = 0;
-      tixk(20, 50, 50, 0);  // x秒之后标记下次雷达工作
-      jxre_ticker.once_ms_scheduled(8000, []() {
-        if (ntp_is_valid()) {
-          u8g2.clearBuffer();
-          // 第一行中文 + 下方时间（logisoso32 含冒号，居中不出界）
-          u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
-          u8g2.drawUTF8(24, 14, "水已烧好");
-          u8g2.setFont(u8g2_font_logisoso32_tn);
-          String ts = ntp_time_str();  // "14:30"
-          int tw = u8g2.getStrWidth(ts.c_str());
-          u8g2.setCursor(max(0, (128 - tw) / 2), 58);
-          u8g2.print(ts);
-          u8g2.sendBuffer();
-          OLED_ticker.once_ms_scheduled(10000, []() {
-            if (!work_busy()) {
-              u8g2.clearBuffer();
-              u8g2.sendBuffer();
-            }
-          });
-        }
-      });
-    } else {
-      // 没水：纯时钟（logisoso32 居中）
-      if (ntp_is_valid()) {
-        u8g2.clearBuffer();
-        u8g2.setFont(u8g2_font_logisoso32_tn);
-        String ts = ntp_time_str();  // "14:30"
-        int tw = u8g2.getStrWidth(ts.c_str());
-        u8g2.setCursor(max(0, (128 - tw) / 2), 58);
-        u8g2.print(ts);
-        u8g2.sendBuffer();
-        OLED_ticker.once_ms_scheduled(10000, []() {
-          if (!work_busy()) {
-            u8g2.clearBuffer();
-            u8g2.sendBuffer();
-          }
-        });
-      }
-    }
+  // 统一走 showClock：三层防闪（续命+冷却+按键豁免）
+  if (yzuv == 1 && lwda == 1) {
+    // 有水 + 允许雷达 → 先显示喝水提醒图标 8 秒
+    OLED(10, 8000);
+    lwda = 0;
+    tixk(20, 50, 50, 0);
+    // 8 秒后图标结束 → 显示时间（冷却检查在 showClock 里）
+    jxre_ticker.once_ms_scheduled(8000, []() {
+      showClock(true);
+    });
+  } else if (yzuv == 0) {
+    // 没水 → 直接显示时间（带冷却检查）
+    showClock(true);
   }
 }
 
