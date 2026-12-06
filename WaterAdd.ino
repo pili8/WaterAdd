@@ -48,7 +48,8 @@ int pos = down;      // 舵机临时转动角度
 int dzji_retry = 0;  // 舵机按压阶段：0=渐进，1=甩1档，2=甩2档，3=失败
 int dzji_heat_only = 0;  // 只加热模式：压到加热灯亮后直接抬起（不放水）
 int yun_pct_heat = 0;   // 云端百分比命令模式：0=只放水，1=放水+加热（网页可设，EEPROM 持久化）
-int cnt_style = 0;      // 放水倒计时样式：0=同屏（档位+倒数并存），1=分开（先档位再倒数）（网页可设，EEPROM 持久化）
+int cnt_style = 0;      // 放水倒计时样式：0=同屏（操作+百分比+倒数并存），1=分开（先百分比再倒数）
+int cnt_mode = 0;       // 倒计时表头模式：0=放水，1=烧水（网页可设样式，模式由操作类型决定）
 int cnt_level = 0;      // 本次放水档位（倒计时表头显示用）
 int cnt_total = 0;      // 本次放水总秒数（倒计时起点）
 int tixk_cnt = 0;       // 提醒响铃计数（独立于计时显示，避免共用串台）
@@ -56,6 +57,7 @@ bool night_mode = false;    // 夜间静音：23:00~07:00 蜂鸣器自动静音
 int schedule_hour = -1;     // 定时烧水小时（-1=关闭）
 int schedule_min = 0;       // 定时烧水分钟
 int schedule_last_day = -1; // 防重复触发：记录上次触发的日期
+bool schedule_once = false; // 定时模式：true=仅一次（触发后自动关闭）
 
 // 当前操作追踪（完整事件记录：只在操作结束时写入一条汇总）
 String cur_op = "";             // "放水" / "放水+加热" / "只加热"
@@ -81,7 +83,8 @@ void dzji_heat_success() {
   if (dzji_heat_only) {
     dzji_up(0);
   } else {
-    myservo1.write(down);  // 舵机从加热角度切到放水角度（115°）
+    cnt_mode = 1;  // 烧水模式
+    myservo1.write(down);  // 舵机从加热角度切到放水角度
     cnt_start(cnt_level, uvww_s, false);
     dzji_ticker.once_scheduled(uvww_s, [uvww_s]() {
       dzji_up(0);
@@ -143,6 +146,7 @@ void dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=放水+加热
       jxre_ticker.attach_ms_scheduled(200, dzji_pos);  // 【第一步】渐进按压
       safety_ticker.once_scheduled(60, safety_up);     // 60秒兜底抬起
     } else {
+      cnt_mode = 0;  // 放水模式
       cnt_start(uvww, uvww_s + 2, true);  // 放水倒计时（含 2 秒补偿按压，数到 0 抬起；先显示百分比）
 
       myservo1.write(down);  // 舵机
@@ -405,10 +409,25 @@ void setup() {
 
   EEPROM.begin(16);
   yun_pct_heat = (EEPROM.read(0) == 1) ? 1 : 0;  // 云端百分比命令模式（0=只放水，1=放水+加热）
-  cnt_style = (EEPROM.read(1) == 0) ? 0 : 1;     // 放水倒计时样式（EEPROM 写 0=同屏；未写或写 1=分开，默认分开）
+  cnt_style = (EEPROM.read(1) == 0) ? 0 : 1;     // 倒计时样式（0=同屏，1=分开；默认分开）
   night_mode = (EEPROM.read(2) == 1);             // 夜间静音
   schedule_hour = (int8_t)EEPROM.read(3);         // 定时烧水小时（-1=关闭）
   schedule_min = EEPROM.read(4);                  // 定时烧水分钟
+  schedule_once = (EEPROM.read(9) == 1);          // 定时模式：true=仅一次
+
+  // 舵机角度（EEPROM 5=down，6=down_max；有效范围校验，无效保持默认）
+  int eep_down = EEPROM.read(5);
+  int eep_max = EEPROM.read(6);
+  if (eep_down >= 30 && eep_down <= 180) down = eep_down;
+  if (eep_max >= 50 && eep_max <= 180 && eep_max > down) down_max = eep_max;
+  drop1 = down_max - 3;  // 甩角度重新推导
+  drop2 = down_max + 3;
+
+  // 按键默认档位（EEPROM 7=低档，8=高档）
+  int eep_didh = EEPROM.read(7);
+  int eep_gcdh = EEPROM.read(8);
+  if (eep_didh >= 1 && eep_didh <= 10) uvww_didh = eep_didh;
+  if (eep_gcdh >= 1 && eep_gcdh <= 10 && eep_gcdh > uvww_didh) uvww_gcdh = eep_gcdh;
 
   log_init();    // LittleFS 初始化 + 读取烧水历史
   ntp_setup();   // NTP 时间同步（异步，不阻塞启动）
@@ -435,6 +454,11 @@ void loop() {
       if (today != schedule_last_day) {
         schedule_last_day = today;
         cur_op_note = "（定时烧水）";
+        if (schedule_once) {
+          schedule_hour = -1;  // 仅一次：触发后自动关闭
+          EEPROM.write(3, 255);
+          EEPROM.commit();
+        }
         dzji_down(8, 1);  // 高档放水+加热
       }
     }

@@ -20,227 +20,251 @@ static const char DEBUG_PAGE[] PROGMEM = R"=====(
 <!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
 <title>Water Add</title><style>
-:root{--bg:#0f1419;--card:#1a1f2e;--input:#0f1419;--border:#2d3748;--text:#e2e8f0;--text2:#94a3b8;--blue:#3b82f6;--red:#ef4444;--orange:#f97316;--green:#22c55e}
-*{margin:0;padding:0;box-sizing:border-box}
-body{background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;min-height:100vh;padding:16px}
-.container{width:100%;max-width:400px;margin:0 auto}
-.header{padding:8px 0 16px}
-.header h1{font-size:1.4em;font-weight:600;color:var(--blue)}
-.header .sub{font-size:.76em;color:var(--text2);letter-spacing:3px;margin-top:2px}
-.card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:12px;border:1px solid var(--border)}
-.card-title{font-size:.78em;font-weight:500;color:var(--blue);text-transform:uppercase;letter-spacing:.5px;margin-bottom:14px;display:flex;align-items:center;gap:6px}
-.grid-2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.grid-3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
-.grid-6{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
-.grid-item{background:rgba(59,130,246,0.06);border-radius:8px;padding:10px;text-align:center}
-.grid-item .ico{font-size:1.2em}
-.grid-item .val{font-size:1.05em;font-weight:600;margin:3px 0}
-.grid-item .lbl{font-size:.72em;color:var(--text2)}
-.grid-item.on-red{background:rgba(239,68,68,0.15)}
-.grid-item.on-red .val{color:var(--red)}
-.grid-item.on-green{background:rgba(34,197,94,0.12)}
-.grid-item.on-green .val{color:var(--green)}
-#deg{font-size:3em;font-weight:700;text-align:center;margin:6px 0 10px}
-.btn{padding:10px 16px;border-radius:8px;border:none;cursor:pointer;font-size:.88em;font-weight:500;transition:all .2s}
-.btn-block{display:block;width:100%;text-align:center}
-.btn-sm{padding:7px 4px;font-size:.85em}
-.btn-blue{background:var(--blue);color:#fff}
-.btn-orange{background:var(--orange);color:#fff}
-.btn-red{background:var(--red);color:#fff}
-.btn-ghost{background:transparent;border:1px solid var(--border);color:var(--text2)}
-input[type=range]{width:100%;accent-color:var(--blue)}
-.num-input{background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-size:.88em;width:100%;text-align:center}
-.num-input:focus{outline:none;border-color:var(--blue)}
-.hint{font-size:.74em;color:var(--text2);text-align:center;margin-top:10px;line-height:1.7}
-.lvl{font-size:1.3em;font-weight:600;text-align:center;margin:6px 0 10px}
-.lvl small{color:var(--text2);font-weight:400}
-.ctl-btn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:12px 8px}
-.ctl-btn small{font-size:.68em;font-weight:400;opacity:.85}
-.collapse-panel{margin-bottom:12px}
-.collapse-header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:var(--card);border:1px solid var(--border);border-radius:12px;cursor:pointer;transition:all .2s}
-.collapse-header .title{font-size:.84em;font-weight:500;color:var(--text);display:flex;align-items:center;gap:8px}
-.collapse-header .arrow{font-size:.7em;color:var(--text2);transition:transform .2s}
-.collapse-panel.open .collapse-header{border-radius:12px 12px 0 0;border-bottom-color:transparent}
-.collapse-panel.open .collapse-header .arrow{transform:rotate(180deg)}
-.collapse-body{display:none;padding:16px;background:var(--card);border:1px solid var(--border);border-top:none;border-radius:0 0 12px 12px}
-.collapse-panel.open .collapse-body{display:block}
-.pin-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:100;display:flex;align-items:center;justify-content:center}
-.pin-modal{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:24px;width:300px;text-align:center}
-.pin-modal h3{font-size:1em;color:var(--text);margin-bottom:16px;font-weight:500}
-.pin-input{background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:10px;font-size:1.1em;width:100%;text-align:center;letter-spacing:4px}
-.pin-input:focus{outline:none;border-color:var(--blue)}
-.pin-input.error{border-color:var(--red);animation:shake .3s}
-@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
-.pin-btns{display:flex;gap:10px;margin-top:14px}
-.pin-btns .btn{flex:1}
-.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--border);border-radius:10px;padding:10px 20px;font-size:.86em;z-index:200;animation:fadeIn .3s ease;max-width:90vw}
-.toast-ok{border-color:var(--green);color:var(--green)}
-.toast-err{border-color:var(--red);color:var(--red)}
-@keyframes fadeIn{from{opacity:0;transform:translate(-50%,-8px)}to{opacity:1;transform:translate(-50%,0)}}
+:root{--bg:#FBFAF7;--card:#FFF;--cm:#F0EDE6;--txt:#1F1B17;--txt2:#4A4440;--txt3:#8A847C;--bd:#E5E0D8;--bd2:#D0CABC;--blue:#0061A4;--bs:#E0EDF7;--red:#C2410C;--rs:#FDEBE5;--warn:#B45309;--ws:#FEF3C7;--grn:#15803D;--gs:#E5F8EC;--sw:#C4BEB4;--sh:0 1px 2px rgba(31,27,23,.05)}
+body.dark{--bg:#15130F;--card:#1E1B16;--cm:#282420;--txt:#EDEAE4;--txt2:#B5AFA5;--txt3:#7A746A;--bd:#333028;--bd2:#454136;--blue:#6AB4E8;--bs:rgba(106,180,232,.14);--red:#FF8A7A;--rs:rgba(255,138,122,.14);--warn:#F5A623;--ws:rgba(245,166,35,.14);--grn:#5BC98A;--gs:rgba(91,201,138,.14);--sw:#454136;--sh:0 1px 2px rgba(0,0,0,.3)}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{font-size:15px}
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,'PingFang SC','Segoe UI',sans-serif;font-size:13.5px;line-height:1.55;padding:0 16px 60px;max-width:440px;margin:0 auto;transition:background .25s,color .25s}
+.hd{padding:20px 4px 14px;display:flex;align-items:center;justify-content:space-between}
+.hd .t{font-size:1.25em;font-weight:700}
+.hd-r{display:flex;align-items:center;gap:12px}
+.hd .live{display:flex;align-items:center;gap:4px;font-size:.72em;color:var(--txt2)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--grn)}
+.tb{width:38px;height:38px;border-radius:10px;border:1px solid var(--bd);background:var(--card);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:16px;color:var(--txt2)}
+.stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:12px}
+.st{background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:12px 6px 8px;text-align:center;box-shadow:var(--sh);transition:all .3s}
+.st svg{width:26px;height:26px;margin-bottom:4px}
+.st svg path{fill:none;stroke:var(--txt3);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;transition:all .3s}
+.st .v{font-size:.74em;font-weight:600;color:var(--txt3)}
+.st .l{font-size:.6em;color:var(--txt3);margin-top:1px}
+.st.on{border-color:var(--ac)}
+.st.on svg path{fill:var(--ac);stroke:var(--ac)}
+.st.on .v{color:var(--ac)}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:var(--sh)}
+.ch{display:flex;justify-content:space-between;margin-bottom:12px;padding-bottom:10px;border-bottom:1px solid var(--bd)}
+.ch .t{font-size:.88em;font-weight:700}
+.ch .s{font-size:.7em;color:var(--txt3)}
+.lvl{text-align:center;padding:6px 0 12px}
+.lvl .n{font-size:2.8em;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+.lvl .n em{font-style:normal;font-size:.38em;color:var(--txt2);font-weight:600}
+.lvl .i{font-size:.72em;color:var(--txt2)}
+input[type=range]{width:100%;height:28px;accent-color:var(--blue);-webkit-appearance:none;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--bd2)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--card);border:2px solid var(--blue);box-shadow:0 1px 4px rgba(0,0,0,.2);margin-top:-8px}
+.btn{border:1px solid var(--bd);cursor:pointer;border-radius:8px;font-family:inherit;font-weight:600;font-size:.84em;min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;transition:all .15s;background:var(--card);color:var(--txt)}
+.btn:active{background:var(--cm);transform:scale(.97)}
+.btn .bs{font-weight:400;font-size:.62em;color:var(--txt2)}
+.bp{background:var(--blue);border-color:var(--blue);color:#fff}
+.bw{background:var(--warn);border-color:var(--warn);color:#fff}
+.bd2{background:var(--red);border-color:var(--red);color:#fff}
+.bsb{background:var(--bs);border-color:transparent;color:var(--blue)}
+.bsr{background:var(--rs);border-color:transparent;color:var(--red)}
+.bs2{min-height:36px;padding:6px 14px;border-radius:6px;font-size:.78em;flex-direction:row;gap:6px}
+.bl{width:100%}
+.acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:12px}
+.sect{background:var(--card);border:1px solid var(--bd);border-radius:12px;margin-bottom:12px;box-shadow:var(--sh);overflow:hidden}
+.sh2{display:flex;align-items:center;padding:14px 16px;cursor:pointer;gap:10px}
+.sh2:active{background:var(--cm)}
+.sh2 .ic{width:34px;height:34px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.sh2 .if{flex:1;min-width:0}
+.sh2 .nm{font-size:.86em;font-weight:700}
+.sh2 .ds{font-size:.66em;color:var(--txt3)}
+.sh2 .cv{color:var(--txt3);font-size:12px;transition:transform .2s}
+.sect.open .sh2 .cv{transform:rotate(180deg)}
+.sb{display:none;border-top:1px solid var(--bd);padding:0 16px 16px}
+.sect.open .sb{display:block}
+.row{display:flex;align-items:center;justify-content:space-between;padding:12px 0}
+.row+.row{border-top:1px solid var(--bd)}
+.row .lb{font-size:.84em;font-weight:500}
+.row .lb small{display:block;font-size:.66em;color:var(--txt2);font-weight:400;margin-top:1px}
+.sw{width:44px;height:26px;border-radius:13px;background:var(--sw);cursor:pointer;position:relative;transition:background .2s;flex-shrink:0}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25);transition:left .2s}
+.sw.on{background:var(--grn)}
+.sw.on::after{left:20px}
+.seg{display:flex;background:var(--cm);border-radius:6px;padding:2px;gap:2px}
+.sg{flex:1;padding:7px 10px;border-radius:5px;border:none;background:transparent;color:var(--txt2);font-family:inherit;font-size:.78em;font-weight:600;text-align:center;cursor:pointer;transition:all .2s}
+.sg.act{background:var(--card);color:var(--txt);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.ig{display:flex;gap:8px;align-items:flex-end}
+.if2{flex:1;text-align:center}
+.if2 .fl{font-size:.64em;color:var(--txt3);margin-bottom:4px;font-weight:500}
+input[type=number]{background:var(--card);color:var(--txt);border:1px solid var(--bd2);border-radius:6px;padding:8px 6px;text-align:center;font-family:inherit;font-size:1.05em;font-weight:600;width:100%;outline:none;transition:border-color .2s;-moz-appearance:textfield}
+input[type=number]::-webkit-inner-spin-button{-webkit-appearance:none}
+input[type=number]:focus{border-color:var(--blue)}
+.logs{font-family:Menlo,Consolas,monospace;font-size:.64em;color:var(--txt2);line-height:2;background:var(--bg);border-radius:6px;padding:10px 12px;max-height:160px;overflow-y:auto;border:1px solid var(--bd)}
+.sv{font-size:2.4em;font-weight:800;text-align:center;letter-spacing:-.03em;padding:2px 0 8px}
+.adj{display:grid;grid-template-columns:repeat(6,1fr);gap:4px}
+.adj .btn{min-height:34px;padding:2px;font-size:.74em;border-radius:6px}
+.pin-o{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:center;justify-content:center}
+.pin-m{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:24px;width:300px;text-align:center}
+.pin-m h3{font-size:1em;margin-bottom:16px;font-weight:500}
+.pin-i{background:var(--cm);color:var(--txt);border:1px solid var(--bd);border-radius:8px;padding:10px;font-size:1.1em;width:100%;text-align:center;letter-spacing:4px;outline:none}
+.pin-i:focus{border-color:var(--blue)}
+.pin-i.error{border-color:var(--red);animation:shk .3s}
+@keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+.pin-b{display:flex;gap:10px;margin-top:14px}
+.pin-b .btn{flex:1;min-height:42px}
+.toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 20px;font-size:.86em;z-index:200;max-width:90vw}
+.tok{border-color:var(--grn);color:var(--grn)}
+.ter{border-color:var(--red);color:var(--red)}
 </style></head><body>
-
-<div class="pin-overlay" id="gate">
-<div class="pin-modal">
-<h3>&#128274; Water Add 访问密码</h3>
-<input type="password" class="pin-input" id="pw" placeholder="访问密码" autofocus>
-<div class="pin-btns">
-<button class="btn btn-ghost" onclick="pw.value=''">清除</button>
-<button class="btn btn-blue" onclick="login()">解锁</button>
+<div class="pin-o" id="gate">
+<div class="pin-m">
+<h3>&#128274; Water Add</h3>
+<input type="password" class="pin-i" id="pw" placeholder="密码" autofocus>
+<div class="pin-b">
+<button class="btn" onclick="pw.value=''">清除</button>
+<button class="btn bp" onclick="login()">解锁</button>
 </div>
 </div></div>
-
-<div class="container" id="app" style="display:none">
-<div class="header">
-<h1>Water Add</h1>
-<div class="sub">饮 水 机 外 挂</div>
+<div id="app" style="display:none">
+<div class="hd">
+<div class="t">Water Add</div>
+<div class="hd-r">
+<div class="live"><div class="dot"></div>在线</div>
+<button class="tb" onclick="toggleTheme()" id="tBtn">&#9728;&#65039;</button>
 </div>
-
+</div>
+<div class="stats">
+<div class="st" id="g_heat" style="--ac:var(--red)"><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><div class="v" id="v_heat">--</div><div class="l">加热灯</div></div>
+<div class="st" id="g_kettle" style="--ac:var(--grn)"><svg viewBox="0 0 24 24"><path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><line x1="6.5" y1="2" x2="6.5" y2="4"/><line x1="10.5" y1="2" x2="10.5" y2="4"/><line x1="14.5" y1="2" x2="14.5" y2="4"/></svg><div class="v" id="v_kettle">--</div><div class="l">水壶</div></div>
+<div class="st" id="g_yzuv" style="--ac:var(--blue)"><svg viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg><div class="v" id="v_yzuv">--</div><div class="l">存水</div></div>
+</div>
 <div class="card">
-<div class="card-title">&#128225; 设备状态</div>
-<div class="grid-3">
-<div class="grid-item" id="g_heat"><div class="ico">&#9903;</div><div class="val">--</div><div class="lbl">加热灯</div></div>
-<div class="grid-item" id="g_kettle"><div class="ico">&#129710;</div><div class="val">--</div><div class="lbl">水壶</div></div>
-<div class="grid-item" id="g_yzuv"><div class="ico">&#128167;</div><div class="val">--</div><div class="lbl">壶中存水</div></div>
-</div></div>
-
-<div class="card">
-<div class="card-title">&#128167; 放水 / 烧水</div>
-<div class="lvl" id="lvv">4 档 <small>（40% &#8776; 14.4 秒）</small></div>
+<div class="ch"><span class="t">&#128167; 放水 / 烧水</span><span class="s">选择档位后执行</span></div>
+<div class="lvl"><div class="n"><span id="lvv">4</span><em> 档</em></div><div class="i" id="lvi">40% &#8776; 14.4 秒</div></div>
 <input type="range" id="lv" min="1" max="10" step="1" value="4" oninput="lvd(this.value)">
-<div class="grid-3" style="margin-top:12px">
-<button class="btn btn-blue ctl-btn" onclick="cmd(0)">放水<small>按档位时长压完自动停</small></button>
-<button class="btn btn-ghost ctl-btn" onclick="cmd(2)">只加热<small>压到加热灯亮即抬·完成提醒</small></button>
-<button class="btn btn-orange ctl-btn" onclick="cmd(1)">放水+加热<small>压到加热灯亮起后计时</small></button>
+<div class="acts">
+<button class="btn bsb" onclick="cmd(0)">放水<span class="bs">压完自动停</span></button>
+<button class="btn" onclick="cmd(2)">只加热<span class="bs">灯亮即抬</span></button>
+<button class="btn bw" onclick="cmd(1)">烧水<span class="bs">放水+加热</span></button>
 </div>
-<div style="display:flex;gap:8px;margin-top:12px;align-items:center">
-<span style="font-size:.72em;color:var(--text2);flex-shrink:0">云端百分比</span>
-<button class="btn btn-sm" id="pm0" style="flex:1" onclick="setpm(0)">只放水</button>
-<button class="btn btn-sm" id="pm1" style="flex:1" onclick="setpm(1)">放水+加热</button>
+<button class="btn bd2 bl" style="margin-top:10px;flex-direction:row" onclick="stp()">&#9209; 停止</button>
 </div>
-<div style="display:flex;gap:8px;margin-top:8px;align-items:center">
-<span style="font-size:.72em;color:var(--text2);flex-shrink:0">屏幕倒计时</span>
-<button class="btn btn-sm" id="cs0" style="flex:1" onclick="setcnt(0)">同屏</button>
-<button class="btn btn-sm" id="cs1" style="flex:1" onclick="setcnt(1)">分开</button>
+<div class="sect" id="sect_data">
+<div class="sh2" onclick="this.parentElement.classList.toggle('open')">
+<div class="ic" style="background:var(--gs)">&#128202;</div>
+<div class="if"><div class="nm">数据记录</div><div class="ds">烧水统计 &#183; 使用日志</div></div>
+<span class="cv">&#9660;</span>
 </div>
-<button class="btn btn-red btn-block" style="margin-top:12px;padding:15px 16px;font-size:.95em" onclick="stp()">&#9209; 停止（立即抬起）</button>
+<div class="sb" style="padding-top:12px">
+<div class="stats" style="margin-bottom:8px">
+<div class="st"><div class="v" style="color:var(--warn);font-size:.92em" id="b_avg">--</div><div class="l">平均耗时</div></div>
+<div class="st"><div class="v" style="color:var(--blue);font-size:.92em" id="b_cnt">--</div><div class="l">烧水次数</div></div>
+<div class="st"><div class="v" style="color:var(--grn);font-size:.92em" id="b_ratio">--</div><div class="l">烧水比</div></div>
 </div>
-
-<div class="collapse-panel">
-<div class="collapse-header" onclick="this.parentElement.classList.toggle('open')">
-<div class="title">&#127925; 舵机标定 · 调试</div><div class="arrow">&#9660;</div>
+<div style="text-align:center;font-size:.6em;color:var(--txt3);margin-bottom:8px">烧水比 = 烧水时间 &#247; 放水时间 &#183; 越用越准</div>
+<div class="logs" id="logbox">加载中...</div>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:8px;border-top:1px solid var(--bd)">
+<a href="javascript:void(0)" style="font-size:.66em;color:var(--txt2);text-decoration:underline" onclick="loadLog()">刷新</a>
+<a href="javascript:void(0)" style="font-size:.66em;color:var(--red);text-decoration:underline" onclick="clearLog()">清除所有记录</a>
 </div>
-<div class="collapse-body">
-<div id="deg">0&deg;</div>
-<input type="range" id="ang" min="0" max="180" step="1" value="0" oninput="go(this.value)">
-<div class="grid-3" style="margin-top:10px">
-<button class="btn btn-ghost btn-sm" onclick="go(@UP@)">复位 @UP@&deg;</button>
-<button class="btn btn-ghost btn-sm" onclick="go(@DOWN@)">放水 @DOWN@&deg;</button>
-<button class="btn btn-ghost btn-sm" onclick="go(@DOWNMAX@)">到底 @DOWNMAX@&deg;</button>
 </div>
-<div class="grid-6" style="margin-top:8px">
-<button class="btn btn-ghost btn-sm" onclick="rel(-10)">-10</button>
-<button class="btn btn-ghost btn-sm" onclick="rel(-5)">-5</button>
-<button class="btn btn-ghost btn-sm" onclick="rel(-1)">-1</button>
-<button class="btn btn-ghost btn-sm" onclick="rel(1)">+1</button>
-<button class="btn btn-ghost btn-sm" onclick="rel(5)">+5</button>
-<button class="btn btn-ghost btn-sm" onclick="rel(10)">+10</button>
 </div>
-<div style="display:flex;gap:8px;margin-top:8px">
-<input type="number" class="num-input" id="num" min="0" max="180" value="0" style="flex:1;min-width:0">
-<button class="btn btn-blue" style="flex:0 0 108px" onclick="go(num.value)">设定</button>
+<div class="sect" id="sect_set">
+<div class="sh2" onclick="this.parentElement.classList.toggle('open')">
+<div class="ic" style="background:var(--bs)">&#9881;&#65039;</div>
+<div class="if"><div class="nm">设备设定</div><div class="ds">保存在设备 &#183; 重启不丢失</div></div>
+<span class="cv">&#9660;</span>
 </div>
-</div></div>
-
-<div class="collapse-panel">
-<div class="collapse-header" onclick="this.parentElement.classList.toggle('open')">
-<div class="title">&#9200; 定时烧水</div><div class="arrow">&#9660;</div>
+<div class="sb" style="padding-top:12px">
+<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
+<div class="lb">按键默认档位</div>
+<div class="ig">
+<div class="if2"><div class="fl">KEY1 低档</div><input type="number" id="lvl_low" min="1" max="10" value="@LVLLOW@"></div>
+<div class="if2"><div class="fl">KEY2 高档</div><input type="number" id="lvl_high" min="1" max="10" value="@LVLHIGH@"></div>
+<button class="btn bsb bs2" style="flex:0 0 60px" onclick="saveLevels()">保存</button>
 </div>
-<div class="collapse-body">
-<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
-<label style="color:var(--text2);font-size:.8em;white-space:nowrap">每天</label>
-<input type="number" id="sch_h" min="0" max="23" value="7" style="width:60px;background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center;font-size:1em">
-<span style="color:var(--text2)">:</span>
-<input type="number" id="sch_m" min="0" max="59" value="0" style="width:60px;background:var(--input);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:8px;text-align:center;font-size:1em">
-<span style="color:var(--text2);font-size:.78em">自动放水+加热</span>
 </div>
-<div style="display:flex;gap:8px">
-<button class="btn btn-blue" style="flex:1" onclick="schOn()">开启定时</button>
-<button class="btn btn-ghost" style="flex:1" onclick="schOff()">关闭</button>
+<div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
+<div style="display:flex;justify-content:space-between;align-items:center">
+<div class="lb">定时烧水<small>到时间自动执行</small></div>
+<div class="sw" id="sch_sw" onclick="this.classList.toggle('on')"></div>
 </div>
-<div id="sch_st" style="text-align:center;color:var(--text2);font-size:.76em;margin-top:8px">--</div>
-</div></div>
-
-<div class="collapse-panel">
-<div class="collapse-header" onclick="this.parentElement.classList.toggle('open')">
-<div class="title">&#127769; 夜间静音</div><div class="arrow">&#9660;</div>
+<div class="ig">
+<div class="if2" style="flex:0 0 70px"><div class="fl">时</div><input type="number" id="sch_h" min="0" max="23" value="7"></div>
+<div class="if2" style="flex:0 0 70px"><div class="fl">分</div><input type="number" id="sch_m" min="0" max="59" value="0"></div>
 </div>
-<div class="collapse-body">
-<div style="display:flex;gap:8px">
-<button class="btn btn-blue" id="nm_on" style="flex:1" onclick="setNight(1)">开启</button>
-<button class="btn btn-ghost" id="nm_off" style="flex:1" onclick="setNight(0)">关闭</button>
+<div class="seg">
+<button class="sg act" id="sch_daily" onclick="schMode(0)">每天重复</button>
+<button class="sg" id="sch_once" onclick="schMode(1)">仅一次</button>
 </div>
-<div id="nm_st" style="text-align:center;color:var(--text2);font-size:.76em;margin-top:8px">23:00~07:00 蜂鸣器自动静音</div>
-</div></div>
-
-<div class="collapse-panel">
-<div class="collapse-header" onclick="this.parentElement.classList.toggle('open')">
-<div class="title">&#128293; 烧水统计</div><div class="arrow">&#9660;</div>
+<button class="btn bsb bs2" style="align-self:center;padding:6px 24px;margin-top:4px" onclick="schOn()">开启定时</button>
 </div>
-<div class="collapse-body">
-<div class="grid-2">
-<div class="grid-item"><div class="val" id="b_avg">--</div><div class="lbl">平均耗时</div></div>
-<div class="grid-item"><div class="val" id="b_cnt">--</div><div class="lbl">历史次数</div></div>
+<div class="row">
+<div class="lb">夜间静音<small>23:00~07:00 不响</small></div>
+<div class="sw" id="nm_sw" onclick="this.classList.toggle('on');setNight(this.classList.contains('on')?1:0)"></div>
 </div>
-<div style="text-align:center;color:var(--text2);font-size:.72em;margin-top:8px">基于最近 100 次烧水记录，用于预估剩余时间</div>
-</div></div>
-
-<div class="collapse-panel">
-<div class="collapse-header" onclick="this.parentElement.classList.toggle('open')">
-<div class="title">&#128220; 使用记录</div><div class="arrow">&#9660;</div>
+<div class="row" style="border-bottom:none">
+<div class="lb" style="flex:1">屏幕倒计时</div>
+<div class="seg" style="width:170px">
+<button class="sg" id="cs0" onclick="setcnt(0)">同屏</button>
+<button class="sg act" id="cs1" onclick="setcnt(1)">分开</button>
 </div>
-<div class="collapse-body">
-<div id="logbox" style="font-size:.72em;color:var(--text2);max-height:220px;overflow-y:auto;line-height:1.8;white-space:pre-wrap;font-family:monospace">--</div>
-<button class="btn btn-ghost btn-sm" style="margin-top:8px;width:100%" onclick="loadLog()">&#128260; 刷新</button>
-</div></div>
-
 </div>
-
+</div>
+</div>
+<div class="sect" id="sect_dbg">
+<div class="sh2" onclick="this.parentElement.classList.toggle('open')">
+<div class="ic" style="background:var(--ws)">&#127918;</div>
+<div class="if"><div class="nm">调试 &#183; 标定</div><div class="ds">舵机控制与角度保存</div></div>
+<span class="cv">&#9660;</span>
+</div>
+<div class="sb" style="padding-top:12px">
+<div class="sv" id="deg">@DOWN@&deg;</div>
+<input type="range" id="ang" min="0" max="180" step="1" value="@DOWN@" oninput="go(this.value)">
+<div class="adj" style="margin-top:8px">
+<button class="btn bs2" onclick="rel(-10)">&#8722;10</button>
+<button class="btn bs2" onclick="rel(-5)">&#8722;5</button>
+<button class="btn bs2" onclick="rel(-1)">&#8722;1</button>
+<button class="btn bs2" onclick="rel(1)">+1</button>
+<button class="btn bs2" onclick="rel(5)">+5</button>
+<button class="btn bs2" onclick="rel(10)">+10</button>
+</div>
+<div style="border-top:1px solid var(--bd);margin-top:12px;padding-top:12px">
+<div class="lb" style="font-size:.84em;font-weight:600;margin-bottom:8px">保存标定值</div>
+<div class="ig">
+<div class="if2"><div class="fl">放水角度</div><input type="number" id="sv_down" min="30" max="180" value="@DOWN@"></div>
+<div class="if2"><div class="fl">到底角度</div><input type="number" id="sv_max" min="50" max="180" value="@DOWNMAX@"></div>
+<button class="btn bsb bs2" style="flex:0 0 60px" onclick="saveServo()">保存</button>
+</div>
+<div style="text-align:center;color:var(--txt3);font-size:.62em;margin-top:8px">甩角度自动推导：到底&#8722;3&#176; / 到底+3&#176;</div>
+</div>
+</div>
+</div>
+</div>
 <script>
 var T=localStorage.wa_t||'',cur=0,UW=@UWWWMAX@,PM=@PMODE@,CS=@CNTSTYLE@;
 var q=new URLSearchParams(location.search);
 if(q.get('token')){T=q.get('token');localStorage.wa_t=T;history.replaceState(null,'','/');}
 function api(p){return fetch(p+(p.indexOf('?')<0?'?':'&')+'token='+encodeURIComponent(T));}
-function toast(m,ok){var t=document.createElement('div');t.className='toast '+(ok?'toast-ok':'toast-err');t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove()},2200);}
-function go(a){a=Math.min(180,Math.max(0,Math.round(+a||0)));cur=a;deg.textContent=a+'\u00B0';ang.value=a;num.value=a;api('/set?a='+a).catch(function(){});}
+function toast(m,ok){var t=document.createElement('div');t.className='toast '+(ok?'tok':'ter');t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove()},2200);}
+function go(a){a=Math.min(180,Math.max(0,Math.round(+a||0)));cur=a;deg.textContent=a+'\u00B0';ang.value=a;api('/set?a='+a).catch(function(){});}
 function rel(d){go(cur+d);}
-function lvd(v){lvv.innerHTML=v+' 档 <small>（'+v+'0% \u2248 '+(v*UW/10).toFixed(1)+' 秒）</small>';}
+function lvd(v){lvv.textContent=v;lvi.textContent=v+'0% \u2248 '+(v*UW/10).toFixed(1)+' 秒';}
 function cmd(h){api('/cmd?level='+lv.value+'&heat='+h).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
 function stp(){api('/stop').then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
-function setpm(v){api('/setmode?m='+v).then(function(r){return r.text()}).then(function(s){toast(s,true);pmUI(v)}).catch(function(){toast('网络错误',false)});}
-function pmUI(v){PM=v;pm0.className='btn btn-sm '+(v==0?'btn-blue':'btn-ghost');pm1.className='btn btn-sm '+(v==1?'btn-blue':'btn-ghost');}
 function setcnt(v){api('/setcnt?m='+v).then(function(r){return r.text()}).then(function(s){toast(s,true);cntUI(v)}).catch(function(){toast('网络错误',false)});}
-function cntUI(v){CS=v;cs0.className='btn btn-sm '+(v==0?'btn-blue':'btn-ghost');cs1.className='btn btn-sm '+(v==1?'btn-blue':'btn-ghost');}
-function login(){
- T=pw.value;api('/state').then(function(r){
-  if(r.ok){localStorage.wa_t=T;gate.style.display='none';app.style.display='';tick();setInterval(tick,500);}
-  else{pw.classList.add('error');setTimeout(function(){pw.classList.remove('error')},400);pw.value='';}
- }).catch(function(){toast('网络错误',false)});
-}
-function tick(){api('/state').then(function(r){return r.json()}).then(function(j){
- g_heat.className='grid-item '+(j.heat?'on-red':'');g_heat.querySelector('.val').textContent=j.heat?'亮':'灭';
- g_kettle.className='grid-item '+(j.kettle?'on-green':'');g_kettle.querySelector('.val').textContent=j.kettle?'在位':'不在';
- g_yzuv.className='grid-item '+(j.yzuv?'on-green':'');g_yzuv.querySelector('.val').textContent=j.yzuv?'有':'无';
-}).catch(function(){});}
-if(T){api('/state').then(function(r){if(r.ok){gate.style.display='none';app.style.display='';tick();setInterval(tick,500);loadSch();loadBoil();loadLog();}});}
-pmUI(PM);
-cntUI(CS);
-function schOn(){api('/schedule?h='+sch_h.value+'&m='+sch_m.value).then(function(r){return r.text()}).then(function(s){toast(s,true);loadSch()}).catch(function(){toast('网络错误',false)});}
-function schOff(){api('/schedule?h=-1&m=0').then(function(r){return r.text()}).then(function(s){toast(s,true);loadSch()}).catch(function(){toast('网络错误',false)});}
-function loadSch(){api('/schedule').then(function(r){return r.json()}).then(function(j){if(j.h>=0){sch_h.value=j.h;sch_m.value=j.m;sch_st.textContent='已开启：每天 '+j.h+':'+(j.m<10?'0':'')+j.m+' 自动烧水'}else{sch_st.textContent='未开启定时'}}).catch(function(){sch_st.textContent='获取失败'});}
-function setNight(v){api('/night?on='+v).then(function(r){return r.text()}).then(function(s){toast(s,true);nmUI(v)}).catch(function(){toast('网络错误',false)});}
-function nmUI(v){nm_on.className='btn '+(v?'btn-blue':'btn-ghost');nm_off.className='btn '+(v?'btn-ghost':'btn-blue');nm_st.textContent=v?'已开启：23:00~07:00 静音':'已关闭'}
-function loadBoil(){api('/boil').then(function(r){return r.json()}).then(function(j){b_avg.textContent=j.avg>0?(j.avg/60).toFixed(1)+' 分钟':'--';b_cnt.textContent=j.count;}).catch(function(){});}
+function cntUI(v){CS=v;cs0.className='sg'+(v==0?' act':'');cs1.className='sg'+(v==1?' act':'');}
+function setNight(v){api('/night?on='+v).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
+function nmUI(v){nm_sw.className='sw'+(v?' on':'');}
+function saveServo(){api('/setservo?down='+sv_down.value+'&max='+sv_max.value).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
+function saveLevels(){api('/setlevel?low='+lvl_low.value+'&high='+lvl_high.value).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
+function clearLog(){if(confirm('确定清除所有记录？预估将重置为默认值。')){api('/clearlog').then(function(r){return r.text()}).then(function(s){toast(s,true);loadBoil();loadLog()}).catch(function(){toast('网络错误',false)});}}
+function schMode(m){sch_daily.className='sg'+(m==0?' act':'');sch_once.className='sg'+(m==1?' act':'');}
+function schOn(){var once=sch_once.classList.contains('act')?1:0;api('/schedule?h='+sch_h.value+'&m='+sch_m.value+'&once='+once).then(function(r){return r.text()}).then(function(s){toast(s,true);loadSch()}).catch(function(){toast('网络错误',false)});}
+function loadSch(){api('/schedule').then(function(r){return r.json()}).then(function(j){if(j.h>=0){sch_h.value=j.h;sch_m.value=j.m;sch_sw.classList.add('on');if(j.once)schMode(1);else schMode(0)}else{sch_sw.classList.remove('on')}}).catch(function(){});}
+function loadBoil(){api('/boil').then(function(r){return r.json()}).then(function(j){var ratio=(j.avg/10).toFixed(1);b_avg.textContent=ratio>0?(ratio*3.6).toFixed(1)+'分':'--';b_cnt.textContent=j.count;b_ratio.textContent=j.avg>0?ratio:'--';}).catch(function(){});}
 function loadLog(){api('/log').then(function(r){return r.text()}).then(function(s){logbox.textContent=s||'暂无记录'}).catch(function(){logbox.textContent='加载失败'});}
+function toggleTheme(){document.body.classList.toggle('dark');tBtn.textContent=document.body.classList.contains('dark')?'\ud83c\udf19':'\u2600\ufe0f';try{localStorage.setItem('wa_th',document.body.classList.contains('dark')?'d':'l')}catch(e){}}
+function login(){T=pw.value;api('/state').then(function(r){if(r.ok){localStorage.wa_t=T;gate.style.display='none';app.style.display='';tick();setInterval(tick,2000);loadSch();loadBoil();loadLog();}else{pw.classList.add('error');setTimeout(function(){pw.classList.remove('error')},400);pw.value='';}}).catch(function(){toast('网络错误',false)});}
+function tick(){api('/state').then(function(r){return r.json()}).then(function(j){
+g_heat.classList.toggle('on',!!j.heat);v_heat.textContent=j.heat?'加热中':'待机';
+g_kettle.classList.toggle('on',!!j.kettle);v_kettle.textContent=j.kettle?'在位':'不在';
+g_yzuv.classList.toggle('on',!!j.yzuv);v_yzuv.textContent=j.yzuv?'有水':'无水';
+}).catch(function(){});}
+if(T){api('/state').then(function(r){if(r.ok){gate.style.display='none';app.style.display='';tick();setInterval(tick,2000);loadSch();loadBoil();loadLog();}});}
+cntUI(CS);
+try{if(localStorage.wa_th==='d'){document.body.classList.add('dark');tBtn.textContent='\ud83c\udf19'}}catch(e){}
 document.getElementById('pw').addEventListener('keydown',function(e){if(e.key==='Enter')login();});
 </script></body></html>
 )=====";
@@ -263,15 +287,17 @@ bool web_auth()  // token 验证：请求需带 token 参数（= config.h 的 OT
   return false;
 }
 
-void handleRoot()  // 首页：公开外壳（UI 无秘钥），把当前标定值注入预设按钮
+void handleRoot()  // 首页：注入当前标定值和设定值
 {
-  String page = String(DEBUG_PAGE);  // ESP8266 可直接读 Flash，构建后临时占 RAM
+  String page = String(DEBUG_PAGE);
   page.replace("@UP@", String(up));
   page.replace("@DOWN@", String(down));
   page.replace("@DOWNMAX@", String(down_max));
   page.replace("@UWWWMAX@", String(uvww_max));
   page.replace("@PMODE@", String(yun_pct_heat));
   page.replace("@CNTSTYLE@", String(cnt_style));
+  page.replace("@LVLLOW@", String(uvww_didh));
+  page.replace("@LVLHIGH@", String(uvww_gcdh));
   web_server.send(200, "text/html", page);
 }
 
@@ -363,29 +389,78 @@ void handleNight()  // /night?on=0|1&token=：夜间静音开关
   web_server.send(200, "text/plain", night_mode ? "夜间静音：已开启（23:00~07:00）" : "夜间静音：已关闭");
 }
 
-void handleSchedule()  // /schedule?h=7&m=0&token=：定时烧水（h=-1 关闭）
+void handleSchedule()  // /schedule?h=7&m=0&once=0|1&token=：定时烧水（h=-1 关闭）
 {
   if (!web_server.hasArg("h")) {
-    // GET：返回当前定时
     if (!web_auth()) return;
-    String s = "{\"h\":" + String(schedule_hour) + ",\"m\":" + String(schedule_min) + "}";
+    String s = "{\"h\":" + String(schedule_hour) + ",\"m\":" + String(schedule_min) + ",\"once\":" + String(schedule_once ? 1 : 0) + "}";
     web_server.send(200, "application/json", s);
     return;
   }
   if (!web_auth()) return;
   schedule_hour = web_server.arg("h").toInt();
   schedule_min = web_server.arg("m").toInt();
+  if (web_server.hasArg("once")) schedule_once = (web_server.arg("once") == "1");
   if (schedule_hour < 0 || schedule_hour > 23) schedule_hour = -1;
   if (schedule_min < 0 || schedule_min > 59) schedule_min = 0;
   EEPROM.write(3, (uint8_t)schedule_hour);
   EEPROM.write(4, (uint8_t)schedule_min);
+  EEPROM.write(9, schedule_once ? 1 : 0);
   EEPROM.commit();
   if (schedule_hour >= 0) {
-    log_event("定时烧水已设置 " + String(schedule_hour) + ":" + String(schedule_min < 10 ? "0" : "") + String(schedule_min));
+    log_event("定时烧水已设置 " + String(schedule_hour) + ":" + String(schedule_min < 10 ? "0" : "") + String(schedule_min) + (schedule_once ? "（仅一次）" : "（每天）"));
     web_server.send(200, "text/plain", "定时已设置");
   } else {
     web_server.send(200, "text/plain", "定时已关闭");
   }
+}
+
+void handleSetServo()  // /setservo?down=115&max=160&token=：保存舵机角度到 EEPROM
+{
+  if (!web_auth()) return;
+  int d = web_server.arg("down").toInt();
+  int m = web_server.arg("max").toInt();
+  if (d < 30 || d > 180 || m < d || m > 180) {
+    web_server.send(400, "text/plain", "参数无效（down:30-180, max:50-180, max>down）");
+    return;
+  }
+  down = d;
+  down_max = m;
+  drop1 = down_max - 3;
+  drop2 = down_max + 3;
+  EEPROM.write(5, (uint8_t)d);
+  EEPROM.write(6, (uint8_t)m);
+  EEPROM.commit();
+  web_server.send(200, "text/plain", "舵机角度已保存: down=" + String(d) + ", max=" + String(m));
+}
+
+void handleSetLevel()  // /setlevel?low=4&high=8&token=：保存按键默认档位到 EEPROM
+{
+  if (!web_auth()) return;
+  int l = web_server.arg("low").toInt();
+  int h = web_server.arg("high").toInt();
+  if (l < 1 || l > 10 || h < 1 || h > 10 || h <= l) {
+    web_server.send(400, "text/plain", "参数无效（low:1-10, high:1-10, high>low）");
+    return;
+  }
+  uvww_didh = l;
+  uvww_gcdh = h;
+  EEPROM.write(7, (uint8_t)l);
+  EEPROM.write(8, (uint8_t)h);
+  EEPROM.commit();
+  web_server.send(200, "text/plain", "档位已保存: low=" + String(l) + ", high=" + String(h));
+}
+
+void handleClearLog()  // /clearlog?token=：清除所有记录，重置系数为默认值
+{
+  if (!web_auth()) return;
+  if (fs_ready) {
+    LittleFS.remove("/log.txt");
+    LittleFS.remove("/boil.dat");
+  }
+  boil_count = 0;
+  boil_avg_ratio = 200;  // 默认系数 20.0
+  web_server.send(200, "text/plain", "所有记录已清除，预估重置为默认值");
 }
 
 void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设计开机不显示 IP）
@@ -406,6 +481,9 @@ void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设�
   web_server.on("/boil", handleBoil);
   web_server.on("/night", handleNight);
   web_server.on("/schedule", handleSchedule);
+  web_server.on("/setservo", handleSetServo);
+  web_server.on("/setlevel", handleSetLevel);
+  web_server.on("/clearlog", handleClearLog);
   web_server.begin();
 }
 

@@ -169,25 +169,41 @@ void KEY_OneButton() {
 
 
 
-void draw_cnt_frame(int remain)  // 倒计时帧：纯大数字（分开式）
+void draw_cnt_frame(int remain)  // 倒计时帧：同屏=操作名+百分比+倒数；分开=纯大数字
 {
   u8g2.clearBuffer();
-  u8g2.setFont(u8g2_font_logisoso62_tn);
-  u8g2.setCursor(30, 63);
-  u8g2.println(remain);
+  if (cnt_style == 0) {
+    // 同屏：第一行"放水 80%"或"烧水 80%"（wqy16 居中）+ 下方倒计时数字（logisoso32 居中）
+    u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
+    String hdr = String(cnt_mode == 1 ? "烧水 " : "放水 ") + String(cnt_level) + "0%";
+    int hw = u8g2.getUTF8Width(hdr.c_str());
+    u8g2.drawUTF8(max(0, (128 - hw) / 2), 12, hdr.c_str());
+    u8g2.setFont(u8g2_font_logisoso32_tn);
+    String secStr = String(remain);
+    int tw = u8g2.getStrWidth(secStr.c_str());
+    u8g2.setCursor(max(0, (128 - tw) / 2), 58);
+    u8g2.print(secStr);
+  } else {
+    // 分开：纯大数字（logisoso62）
+    u8g2.setFont(u8g2_font_logisoso62_tn);
+    u8g2.setCursor(30, 63);
+    u8g2.println(remain);
+  }
   u8g2.sendBuffer();
 }
 
-void cnt_start(int level, int total, bool show_pct)  // 开始放水倒计时；show_pct=按下时未显示过百分比则先显示 1 秒
+void cnt_start(int level, int total, bool show_pct)  // 开始放水倒计时
 {
   cnt_level = level;
   cnt_total = total;
   jishi = total;
-  if (!show_pct) {
-    draw_cnt_frame(total);  // 百分比已显示过：倒计时首帧立即上屏
+  if (!show_pct || cnt_style == 0) {
+    // 同屏模式（表头自带百分比）或已显示过百分比：直接画倒计时帧
+    draw_cnt_frame(total);
   } else {
+    // 分开模式且未显示过百分比：先大字显示档位约 1 秒
     u8g2.clearBuffer();
-    u8g2.setFont(u8g2_font_inr49_mf);  // 分开式：先大字显示档位约 1 秒，再转入倒计时
+    u8g2.setFont(u8g2_font_inr49_mf);
     u8g2.setCursor(0, 63);
     u8g2.println(String(level) + "0%");
     u8g2.sendBuffer();
