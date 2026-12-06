@@ -253,35 +253,34 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
 {
   jishi++;
 
-  // 烧水倒计时显示（替代原来的黑屏）
-  uint16_t avg = log_boil_avg();
-  String label, timeStr;
-  int m, s;
+  // 烧水倒计时显示（logisoso62 大字，只显示秒数，避免冒号字体缺失）
+  uint16_t avg = log_boil_estimate(uvww_s);
+  int display_sec;
+  const char *label;
   if (avg > 0 && jishi < avg) {
-    int remain = avg - jishi;
-    m = remain / 60; s = remain % 60;
+    display_sec = avg - jishi;
     label = "烧水中";
   } else if (avg > 0 && jishi >= avg) {
-    m = jishi / 60; s = jishi % 60;
+    display_sec = jishi;
     label = "已超时";
   } else {
-    m = jishi / 60; s = jishi % 60;
+    display_sec = jishi;
     label = "烧水中";
   }
-  timeStr = String(m < 10 ? "0" : "") + String(m) + ":" + String(s < 10 ? "0" : "") + String(s);
-
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
-  u8g2.drawUTF8(40, 14, label.c_str());
-  u8g2.setFont(u8g2_font_inr49_mf);
-  u8g2.setCursor(max(0, (128 - 60) / 2), 63);
-  u8g2.print(timeStr);
+  u8g2.drawUTF8(40, 14, label);
+  u8g2.setFont(u8g2_font_logisoso62_tn);
+  String secStr = String(display_sec);
+  int tw = u8g2.getStrWidth(secStr.c_str());
+  u8g2.setCursor(max(0, (128 - tw) / 2), 63);
+  u8g2.print(secStr);
   u8g2.sendBuffer();
 
   if (digitalRead(KEY22Pin) == HIGH) {
     // 检测到高电平，完成烧水
-    log_boil_complete(jishi);
-    log_complete("烧水完成，烧水" + String(jishi) + "秒（平均" + String(log_boil_avg()) + "秒）");
+    log_boil_complete(jishi, uvww_s);
+    log_complete("烧水完成，烧水" + String(jishi) + "秒（系数" + String(log_boil_avg() / 10.0, 1) + "）");
     jishi = 0;
     jiui_ticker.detach();                 // 停止计时器
     tixk(10 * 60, 600, 2 * 1000, 3 + 1);  // 长提醒，10分钟后提醒3次
