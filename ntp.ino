@@ -29,7 +29,8 @@ void ntp_setup() {
 }
 
 void ntp_loop() {
-  if (!ntp_valid || (millis() - ntp_last_sync > NTP_SYNC_INTERVAL)) {
+  // 至少间隔 60 秒才重试（防止 DNS 阻塞主循环）
+  if (millis() - ntp_last_sync > 60000) {
     ntp_request();
   }
   ntp_response();
