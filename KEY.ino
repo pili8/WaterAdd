@@ -263,7 +263,14 @@ void OLED(int OLED_do, int ms)  // 显示模式，停留时长xx毫秒，0表示
   }
 }
 
-void TX_yuyb(int yuyb) {  // 串口发送，语音播报
+void TX_yuyb(int yuyb) {  // 串口发送，语音播报（受总静音和夜间静音控制，蜂鸣器不受影响）
+  // 总静音：手动开关，优先级最高
+  if (mute_all) return;
+  // 夜间静音：23:00~07:00 语音模块不播报
+  if (night_mode && ntp_is_valid()) {
+    int h = ntp_hour();
+    if (h >= 23 || h < 7) return;
+  }
   // TX_yuyb(1); //1已停止，2开始加热，3完成烧水，4无需加水，5放入水壶，6加热失败
   if (yuyb_on == 1)  // 开启语音播报
   {

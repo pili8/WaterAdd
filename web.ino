@@ -103,6 +103,12 @@ input[type=number]:focus{border-color:var(--blue)}
 @keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 .pin-b{display:flex;gap:10px;margin-top:14px}
 .pin-b .btn{flex:1;min-height:42px}
+.cf-o{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:none;align-items:center;justify-content:center}
+.cf-m{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:24px;width:300px;text-align:center}
+.cf-m h3{font-size:1em;margin-bottom:8px;font-weight:600}
+.cf-m p{font-size:.74em;color:var(--txt2);margin-bottom:16px;line-height:1.6}
+.cf-b{display:flex;gap:10px}
+.cf-b .btn{flex:1;min-height:42px}
 .toast{position:fixed;top:20px;left:50%;transform:translateX(-50%);background:var(--card);border:1px solid var(--bd);border-radius:10px;padding:10px 20px;font-size:.86em;z-index:200;max-width:90vw}
 .tok{border-color:var(--grn);color:var(--grn)}
 .ter{border-color:var(--red);color:var(--red)}
@@ -139,6 +145,10 @@ input[type=number]:focus{border-color:var(--blue)}
 <button class="btn bw" onclick="cmd(1)">烧水<span class="bs">放水+加热</span></button>
 </div>
 <button class="btn bd2 bl" style="margin-top:10px;flex-direction:row" onclick="stp()">&#9209; 停止</button>
+<div class="row" style="padding:12px 0 0;border:none">
+<div class="lb">语音静音<small>关闭语音模块播报 &#183; 重启后自动恢复</small></div>
+<div class="sw" id="mu_sw" onclick="this.classList.toggle('on');setMute(this.classList.contains('on')?1:0)"></div>
+</div>
 </div>
 <div class="sect" id="sect_data">
 <div class="sh2" onclick="this.parentElement.classList.toggle('open')">
@@ -169,8 +179,8 @@ input[type=number]:focus{border-color:var(--blue)}
 <div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
 <div class="lb">按键默认档位</div>
 <div class="ig">
-<div class="if2"><div class="fl">KEY1 低档</div><input type="number" id="lvl_low" min="1" max="10" value="@LVLLOW@"></div>
-<div class="if2"><div class="fl">KEY2 高档</div><input type="number" id="lvl_high" min="1" max="10" value="@LVLHIGH@"></div>
+<div class="if2"><div class="fl">KEY1 低档（默认4）</div><input type="number" id="lvl_low" min="1" max="10" value="@LVLLOW@"></div>
+<div class="if2"><div class="fl">KEY2 高档（默认8）</div><input type="number" id="lvl_high" min="1" max="10" value="@LVLHIGH@"></div>
 <button class="btn bsb bs2" style="flex:0 0 60px" onclick="saveLevels()">保存</button>
 </div>
 </div>
@@ -190,11 +200,7 @@ input[type=number]:focus{border-color:var(--blue)}
 <button class="btn bsb bs2" style="align-self:center;padding:6px 24px;margin-top:4px" onclick="schOn()">开启定时</button>
 </div>
 <div class="row">
-<div class="lb">总静音<small>随时开关 &#183; 优先于夜间静音</small></div>
-<div class="sw" id="mu_sw" onclick="this.classList.toggle('on');setMute(this.classList.contains('on')?1:0)"></div>
-</div>
-<div class="row">
-<div class="lb">夜间静音<small>23:00~07:00 自动不响</small></div>
+<div class="lb">夜间静音<small>23:00~07:00 语音不播报</small></div>
 <div class="sw" id="nm_sw" onclick="this.classList.toggle('on');setNight(this.classList.contains('on')?1:0)"></div>
 </div>
 <div class="row" style="border-bottom:none">
@@ -214,34 +220,54 @@ input[type=number]:focus{border-color:var(--blue)}
 </div>
 <div class="sb" style="padding-top:12px">
 <div class="sv" id="deg">@DOWN@&deg;</div>
-<input type="range" id="ang" min="0" max="180" step="1" value="@DOWN@" oninput="go(this.value)">
+<input type="range" id="ang" min="-180" max="180" step="1" value="@DOWN@" oninput="go(this.value)">
 <div class="adj" style="margin-top:8px">
+<button class="btn bs2" onclick="go(@DOWN@-30)">-30</button>
 <button class="btn bs2" onclick="rel(-10)">&#8722;10</button>
 <button class="btn bs2" onclick="rel(-5)">&#8722;5</button>
 <button class="btn bs2" onclick="rel(-1)">&#8722;1</button>
 <button class="btn bs2" onclick="rel(1)">+1</button>
 <button class="btn bs2" onclick="rel(5)">+5</button>
+</div>
+<div class="adj" style="margin-top:4px">
 <button class="btn bs2" onclick="rel(10)">+10</button>
+<button class="btn bs2" onclick="rel(30)">+30</button>
+<button class="btn bs2" onclick="go(@UP@)">复位 @UP@&deg;</button>
+<button class="btn bs2" onclick="go(@DOWN@)">放水 @DOWN@&deg;</button>
+<button class="btn bs2" onclick="go(@DOWNMAX@)">到底 @DOWNMAX@&deg;</button>
 </div>
 <div style="border-top:1px solid var(--bd);margin-top:12px;padding-top:12px">
 <div class="lb" style="font-size:.84em;font-weight:600;margin-bottom:8px">保存标定值</div>
 <div class="ig">
-<div class="if2"><div class="fl">放水角度</div><input type="number" id="sv_down" min="30" max="180" value="@DOWN@"></div>
-<div class="if2"><div class="fl">到底角度</div><input type="number" id="sv_max" min="50" max="180" value="@DOWNMAX@"></div>
+<div class="if2"><div class="fl">放水角度（默认115）</div><input type="number" id="sv_down" min="-180" max="180" value="@DOWN@"></div>
+<div class="if2"><div class="fl">到底角度（默认160）</div><input type="number" id="sv_max" min="-180" max="180" value="@DOWNMAX@"></div>
 <button class="btn bsb bs2" style="flex:0 0 60px" onclick="saveServo()">保存</button>
 </div>
-<div style="text-align:center;color:var(--txt3);font-size:.62em;margin-top:8px">甩角度自动推导：到底&#8722;3&#176; / 到底+3&#176;</div>
+<div class="ig" style="margin-top:8px">
+<div class="if2"><div class="fl">总放水秒数（默认36）</div><input type="number" id="sv_maxwater" min="10" max="120" value="@UWWWMAX@"></div>
+<button class="btn bsb bs2" style="flex:0 0 60px" onclick="saveMaxWater()">保存</button>
+</div>
+<div style="text-align:center;color:var(--txt3);font-size:.62em;margin-top:8px">甩角度自动推导：到底&#8722;3&#176; / 到底+3&#176; &#183; 10档=100%=总秒数</div>
 </div>
 </div>
 </div>
 </div>
+<div class="cf-o" id="cfClear">
+<div class="cf-m">
+<h3>&#9888;&#65039; 清除所有记录</h3>
+<p>烧水统计和使用日志将被清空<br>烧水预估将重置为默认值 5 分钟</p>
+<div class="cf-b">
+<button class="btn" onclick="cfClear.style.display='none'">取消</button>
+<button class="btn bd2" onclick="cfClear.style.display='none';doClear()">确认清除</button>
+</div>
+</div></div>
 <script>
 var T=localStorage.wa_t||'',cur=0,UW=@UWWWMAX@,PM=@PMODE@,CS=@CNTSTYLE@;
 var q=new URLSearchParams(location.search);
 if(q.get('token')){T=q.get('token');localStorage.wa_t=T;history.replaceState(null,'','/');}
 function api(p){return fetch(p+(p.indexOf('?')<0?'?':'&')+'token='+encodeURIComponent(T));}
 function toast(m,ok){var t=document.createElement('div');t.className='toast '+(ok?'tok':'ter');t.textContent=m;document.body.appendChild(t);setTimeout(function(){t.remove()},2200);}
-function go(a){a=Math.min(180,Math.max(0,Math.round(+a||0)));cur=a;deg.textContent=a+'\u00B0';ang.value=a;api('/set?a='+a).catch(function(){});}
+function go(a){a=Math.min(180,Math.max(-180,Math.round(+a||0)));cur=a;deg.textContent=a+'\u00B0';ang.value=a;api('/set?a='+a).catch(function(){});}
 function rel(d){go(cur+d);}
 function lvd(v){lvv.textContent=v;lvi.textContent=v+'0% \u2248 '+(v*UW/10).toFixed(1)+' 秒';}
 function cmd(h){api('/cmd?level='+lv.value+'&heat='+h).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
@@ -252,8 +278,10 @@ function setNight(v){api('/night?on='+v).then(function(r){return r.text()}).then
 function setMute(v){api('/mute?on='+v).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
 function nmUI(v){nm_sw.className='sw'+(v?' on':'');}
 function saveServo(){api('/setservo?down='+sv_down.value+'&max='+sv_max.value).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
+function saveMaxWater(){api('/setmaxwater?s='+sv_maxwater.value).then(function(r){return r.text()}).then(function(s){toast(s,true);UW=+sv_maxwater.value}).catch(function(){toast('网络错误',false)});}
 function saveLevels(){api('/setlevel?low='+lvl_low.value+'&high='+lvl_high.value).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
-function clearLog(){if(confirm('确定清除所有记录？预估将重置为默认值。')){api('/clearlog').then(function(r){return r.text()}).then(function(s){toast(s,true);loadBoil();loadLog()}).catch(function(){toast('网络错误',false)});}}
+function clearLog(){cfClear.style.display='flex';}
+function doClear(){api('/clearlog').then(function(r){return r.text()}).then(function(s){toast(s,true);loadBoil();loadLog()}).catch(function(){toast('网络错误',false)});}
 function schMode(m){sch_daily.className='sg'+(m==0?' act':'');sch_once.className='sg'+(m==1?' act':'');}
 function schOn(){var once=sch_once.classList.contains('act')?1:0;api('/schedule?h='+sch_h.value+'&m='+sch_m.value+'&once='+once).then(function(r){return r.text()}).then(function(s){toast(s,true);loadSch()}).catch(function(){toast('网络错误',false)});}
 function loadSch(){api('/schedule').then(function(r){return r.json()}).then(function(j){if(j.h>=0){sch_h.value=j.h;sch_m.value=j.m;sch_sw.classList.add('on');if(j.once)schMode(1);else schMode(0)}else{sch_sw.classList.remove('on')}}).catch(function(){});}
@@ -305,12 +333,12 @@ void handleRoot()  // 首页：注入当前标定值和设定值
   web_server.send(200, "text/html", page);
 }
 
-void handleSet()  // /set?a=角度&token=：舵机转到 0~180（库层同样钳制 0~180）
+void handleSet()  // /set?a=角度&token=：舵机转到 -180~180（部分舵机支持负角度）
 {
   if (!web_auth()) return;
-  int a = constrain(web_server.arg("a").toInt(), 0, 180);
+  int a = constrain(web_server.arg("a").toInt(), -180, 180);
   myservo1.write(a);
-  safety_ticker.once_scheduled(60, safety_up);  // 60 秒无操作自动抬起（与业务共用兜底机制）
+  safety_ticker.once_scheduled(60, safety_up);  // 60 秒无操作自动抬起
   web_server.send(200, "text/plain", String(a));
 }
 
@@ -459,6 +487,20 @@ void handleSetLevel()  // /setlevel?low=4&high=8&token=：保存按键默认档�
   web_server.send(200, "text/plain", "档位已保存: low=" + String(l) + ", high=" + String(h));
 }
 
+void handleSetMaxWater()  // /setmaxwater?s=36&token=：保存总放水时间到 EEPROM
+{
+  if (!web_auth()) return;
+  int s = web_server.arg("s").toInt();
+  if (s < 10 || s > 120) {
+    web_server.send(400, "text/plain", "参数无效（s:10-120秒）");
+    return;
+  }
+  uvww_max = s;
+  EEPROM.write(10, (uint8_t)s);
+  EEPROM.commit();
+  web_server.send(200, "text/plain", "总放水时间已保存: " + String(s) + "秒（10档100%）");
+}
+
 void handleClearLog()  // /clearlog?token=：清除所有记录，重置系数为默认值
 {
   if (!web_auth()) return;
@@ -471,7 +513,7 @@ void handleClearLog()  // /clearlog?token=：清除所有记录，重置系数�
   web_server.send(200, "text/plain", "所有记录已清除，预估重置为默认值");
 }
 
-void handleMute()  // /mute?on=0|1&token=：手动总静音开关（EEPROM 持久化）
+void handleMute()  // /mute?on=0|1&token=：手动总静音开关（运行时变量，重启复位，不存 EEPROM）
 {
   if (!web_auth()) return;
   if (web_server.hasArg("on")) {
@@ -479,9 +521,7 @@ void handleMute()  // /mute?on=0|1&token=：手动总静音开关（EEPROM 持�
   } else {
     mute_all = !mute_all;
   }
-  EEPROM.write(10, mute_all ? 1 : 0);
-  EEPROM.commit();
-  web_server.send(200, "text/plain", mute_all ? "总静音：已开启（蜂鸣器完全关闭）" : "总静音：已关闭");
+  web_server.send(200, "text/plain", mute_all ? "总静音：已开启（语音模块不播报）" : "总静音：已关闭");
 }
 
 void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设计开机不显示 IP）
@@ -504,6 +544,7 @@ void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设�
   web_server.on("/schedule", handleSchedule);
   web_server.on("/setservo", handleSetServo);
   web_server.on("/setlevel", handleSetLevel);
+  web_server.on("/setmaxwater", handleSetMaxWater);
   web_server.on("/clearlog", handleClearLog);
   web_server.on("/mute", handleMute);
   web_server.begin();

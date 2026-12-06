@@ -53,8 +53,8 @@ int cnt_mode = 0;       // 倒计时表头模式：0=放水，1=烧水（网页�
 int cnt_level = 0;      // 本次放水档位（倒计时表头显示用）
 int cnt_total = 0;      // 本次放水总秒数（倒计时起点）
 int tixk_cnt = 0;       // 提醒响铃计数（独立于计时显示，避免共用串台）
-bool night_mode = false;    // 夜间静音：23:00~07:00 蜂鸣器自动静音
-bool mute_all = false;      // 手动总静音：随时开关，优先级高于一切（EEPROM 持久化）
+bool night_mode = false;    // 夜间静音：23:00~07:00 语音模块不播报（EEPROM 持久化）
+bool mute_all = false;      // 手动总静音：随时开关，控制语音模块（运行时变量，重启复位，不存 EEPROM）
 int schedule_hour = -1;     // 定时烧水小时（-1=关闭）
 int schedule_min = 0;       // 定时烧水分钟
 int schedule_last_day = -1; // 防重复触发：记录上次触发的日期
@@ -72,7 +72,7 @@ int jishi = 0;     // 计时器变量
 bool yzuv = 0;     // 变量，水壶是否有水
 bool lwda = 0;     //是否允许雷达开始工作
 
-#define uvww_max 36                               // 水位最大值，按下xx秒。
+int uvww_max = 36;    // 水位最大值（10档=100%的总放水秒数，EEPROM 地址10，默认36）
 int uvww_didh = 4;                                // 水位低档 ，百分比，最大10档
 int uvww_gcdh = 8;                                // 水位高档 ，百分比，最大10档
 int uvww_s = (uvww_didh * uvww_max + 5) / 10;  // 将水位档位映射到实际时间（四舍五入，避免截断）
@@ -222,21 +222,18 @@ void dzji_drop_fast(int target_angle)  // 【第二步】甩：抬到复位角�
 
 void dzji_up(int stop)  // 舵机抬起复位，0完成烧水，1停止，2中止并语音
 {
-  log_event("调试: dzji_up(" + String(stop) + ") KEY22=" + String(digitalRead(KEY22Pin) == LOW ? "亮" : "灭") + " flag=" + String(dzji_heating_ok ? "有" : "无"));
+  myservo1.write(up);      // 舵机立即回 0°（放最前面，日志写入不能阻塞舵机动作）
+  safety_ticker.detach();  // 取消兜底计时（舵机已抬起）
   if (stop == 2) {
     log_complete("用户停止");
   } else if (stop == 1) {
     log_complete("加热失败");
   } else {
-    // stop==0 正常完成：如果正在加热（红灯亮），等 jiui2 记录烧水完成；否则直接记录放水完成
     if (digitalRead(KEY22Pin) == HIGH) {
       log_complete("完成");
     }
-    // 红灯亮着说明进入 jiui2 加热监控，烧水完成时由 jiui2 写日志
   }
-  myservo1.write(up);      // 舵机
-  safety_ticker.detach();  // 取消兜底计时（舵机已抬起）
-  pos = down;              // 重置舵机角度，防止 dzji_pos 中途中止后残留中间值
+  pos = down;              // 重置舵机角度
   dzji_heat_only = 0;      // 复位只加热标志
   jishi = 0;               // 清零计时器
   jxre_ticker.detach();
@@ -320,13 +317,7 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
 }
 
 void beep(int ms) {
-  // 总静音优先：手动开了就一律不响
-  if (mute_all) return;
-  // 夜间静音：23:00~07:00 不响
-  if (night_mode && ntp_is_valid()) {
-    int h = ntp_hour();
-    if (h >= 23 || h < 7) return;
-  }
+  // 蜂鸣器只是按键提示音，不受静音控制
   beep_ticker.detach();            // 停止
   digitalWrite(beepPin, beepING);  // 声音开
   beep_ticker.once_ms_scheduled(ms, []() {
@@ -417,7 +408,7 @@ void setup() {
   schedule_hour = (int8_t)EEPROM.read(3);         // 定时烧水小时（-1=关闭）
   schedule_min = EEPROM.read(4);                  // 定时烧水分钟
   schedule_once = (EEPROM.read(9) == 1);          // 定时模式：true=仅一次
-  mute_all = (EEPROM.read(10) == 1);              // 手动总静音
+  // mute_all 不存 EEPROM：运行时控制变量，重启后默认关闭
 
   // 舵机角度（EEPROM 5=down，6=down_max；有效范围校验，无效保持默认）
   int eep_down = EEPROM.read(5);
@@ -432,6 +423,10 @@ void setup() {
   int eep_gcdh = EEPROM.read(8);
   if (eep_didh >= 1 && eep_didh <= 10) uvww_didh = eep_didh;
   if (eep_gcdh >= 1 && eep_gcdh <= 10 && eep_gcdh > uvww_didh) uvww_gcdh = eep_gcdh;
+
+  // 总放水时间（EEPROM 10=uvww_max，10~120秒）
+  int eep_maxwater = EEPROM.read(10);
+  if (eep_maxwater >= 10 && eep_maxwater <= 120) uvww_max = eep_maxwater;
 
   log_init();    // LittleFS 初始化 + 读取烧水历史
   ntp_setup();   // NTP 时间同步（异步，不阻塞启动）
