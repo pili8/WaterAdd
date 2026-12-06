@@ -79,7 +79,7 @@ void log_event(const String &text) {
 
   String line = "";
   if (ntp_is_valid()) {
-    line = "[" + ntp_time_str() + "] ";
+    line = "[" + ntp_date_time_str() + "] ";
   } else {
     line = "[--:--] ";
   }

@@ -57,6 +57,12 @@ int schedule_hour = -1;     // 定时烧水小时（-1=关闭）
 int schedule_min = 0;       // 定时烧水分钟
 int schedule_last_day = -1; // 防重复触发：记录上次触发的日期
 
+// 当前操作追踪（完整事件记录：只在操作结束时写入一条汇总）
+String cur_op = "";             // "放水" / "放水+加热" / "只加热"
+int cur_op_level = 0;           // 档位
+unsigned long cur_op_start = 0; // 开始时间 millis()
+String cur_op_note = "";        // 附加说明（"（定时）"等）
+
 bool yuyb_on = 1;  // 是否开启语音播报
 int jishi = 0;     // 计时器变量
 bool yzuv = 0;     // 变量，水壶是否有水
@@ -79,9 +85,21 @@ bool work_busy()  // 是否有任务在跑（按压/甩/计时/倒计时显示/�
   return jxre_ticker.active() || dzji_ticker.active() || drop_ticker.active() || jiui_ticker.active() || tixk_ticker.active();
 }
 
+void log_complete(String result)  // 操作结束时写入一条完整记录
+{
+  if (cur_op.length() == 0) return;
+  unsigned long elapsed = (millis() - cur_op_start) / 1000;
+  String level_str = (cur_op == "只加热") ? "" : (" " + String(cur_op_level) + "档");
+  log_event(cur_op + level_str + " → " + result + "，共" + String(elapsed) + "秒" + cur_op_note);
+  cur_op = "";
+  cur_op_note = "";
+}
+
 void dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=放水+加热，2=只加热
 {
-  log_event(String(uvww) + "档" + (jxre == 0 ? "放水" : (jxre == 1 ? "放水+加热" : "只加热")));
+  cur_op = (jxre == 0 ? "放水" : (jxre == 1 ? "放水+加热" : "只加热"));
+  cur_op_level = uvww;
+  cur_op_start = millis();
   if (yzuv == 1 && jxre != 2) {  // 壶里还有水（只加热模式跳过：加热无溢水风险）
     jxre_ticker.once_ms_scheduled(1500, []() {  // 延迟播报
       TX_yuyb(4);
@@ -193,8 +211,17 @@ void dzji_drop_fast(int target_angle)  // 【第二步】甩：抬到复位角�
 
 void dzji_up(int stop)  // 舵机抬起复位，0完成烧水，1停止，2中止并语音
 {
-  if (stop == 2) log_event("停止");
-  if (stop == 1) log_event("中断停止");
+  if (stop == 2) {
+    log_complete("用户停止");
+  } else if (stop == 1) {
+    log_complete("加热失败");
+  } else {
+    // stop==0 正常完成：如果正在加热（红灯亮），等 jiui2 记录烧水完成；否则直接记录放水完成
+    if (digitalRead(KEY22Pin) == HIGH) {
+      log_complete("完成");
+    }
+    // 红灯亮着说明进入 jiui2 加热监控，烧水完成时由 jiui2 写日志
+  }
   myservo1.write(up);      // 舵机
   safety_ticker.detach();  // 取消兜底计时（舵机已抬起）
   pos = down;              // 重置舵机角度，防止 dzji_pos 中途中止后残留中间值
@@ -254,7 +281,7 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
   if (digitalRead(KEY22Pin) == HIGH) {
     // 检测到高电平，完成烧水
     log_boil_complete(jishi);
-    log_event("烧水完成 " + String(jishi) + "秒（平均" + String(log_boil_avg()) + "秒）");
+    log_complete("烧水完成，烧水" + String(jishi) + "秒（平均" + String(log_boil_avg()) + "秒）");
     jishi = 0;
     jiui_ticker.detach();                 // 停止计时器
     tixk(10 * 60, 600, 2 * 1000, 3 + 1);  // 长提醒，10分钟后提醒3次
@@ -266,7 +293,7 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
   }
   if (jishi > 600) {
     // 时间超过600秒,10分钟，持续加热，触发报警
-    log_event("加热异常 持续" + String(jishi) + "秒");
+    log_complete("加热异常，持续" + String(jishi) + "秒");
     jishi = 0;
     jiui_ticker.detach();  // 停止计时器
     u8g2.clearBuffer();
@@ -398,7 +425,7 @@ void loop() {
       int today = ntp_epoch() / 86400;  // 今天是第几天（防止同一分钟重复触发）
       if (today != schedule_last_day) {
         schedule_last_day = today;
-        log_event("定时烧水触发");
+        cur_op_note = "（定时烧水）";
         dzji_down(8, 1);  // 高档放水+加热
       }
     }

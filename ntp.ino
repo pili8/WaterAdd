@@ -102,3 +102,13 @@ String ntp_time_str() {
 bool ntp_is_valid() {
   return ntp_valid;
 }
+
+#include <time.h>
+String ntp_date_time_str() {
+  if (!ntp_valid) return "--:--";
+  time_t rawtime = ntp_epoch();
+  struct tm *ti = gmtime(&rawtime);
+  char buf[20];
+  sprintf(buf, "%02d-%02d %02d:%02d", ti->tm_mon + 1, ti->tm_mday, ti->tm_hour, ti->tm_min);
+  return String(buf);
+}
