@@ -8,7 +8,10 @@ Servo myservo1;  // 设置舵机名称
 #include <SoftwareSerial.h>
 #include <ESP8266WiFi.h>
 #include <ArduinoOTA.h>
+#include <EEPROM.h>
 #include "config.h"  // 本地配置（WiFi/OTA 密码），不提交 git
+#include <ESP8266WebServer.h>
+ESP8266WebServer web_server(80);  // 网页控制服务（实现见 web.ino）
 
 byte uart_cmd[5] = {};           // 接收参数5位
 byte send_cmd[7] = {};           // 发送参数7位
@@ -16,7 +19,8 @@ SoftwareSerial ESPserial(3, 1);  // RX/TX
 
 Ticker beep_ticker;  // 定时器，声音短
 Ticker dzji_ticker;  // 定时器，舵机运动
-Ticker jxre_ticker;  // 定时器，舵机按至加热
+Ticker jxre_ticker;  // 定时器，舵机渐进按压（重复型）
+Ticker drop_ticker;  // 定时器，舵机「甩」（独立，不与重复型定时器混用）
 Ticker tixk_ticker;  // 定时器，提醒
 Ticker jiui_ticker;  // 定时器，计时器显示
 Ticker OLED_ticker;  // 定时器，屏幕显示
@@ -36,10 +40,22 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-int down = 85;       // 舵机按下角度
-int down_max = 152;  // 舵机到底角度
+int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
+int down_max = 160;  // 舵机到底角度，渐进按压上限（2026-12-02 网页标定）
+int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 到底角度 -3°
+int drop2 = down_max + 3;  // 【甩】第 2 档角度 = 到底角度 +3°
 int pos = down;      // 舵机临时转动角度
-int dzji_retry = 0;  // 舵机按压重试次数：0=渐进步进，1=甩到130°，2=甩到150°
+int dzji_retry = 0;  // 舵机按压阶段：0=渐进，1=甩1档，2=甩2档，3=失败
+int dzji_heat_only = 0;  // 只加热模式：压到加热灯亮后直接抬起（不放水）
+int yun_pct_heat = 0;   // 云端百分比命令模式：0=只放水，1=放水+加热（网页可设，EEPROM 持久化）
+int cnt_style = 0;      // 放水倒计时样式：0=同屏（档位+倒数并存），1=分开（先档位再倒数）（网页可设，EEPROM 持久化）
+int cnt_level = 0;      // 本次放水档位（倒计时表头显示用）
+int cnt_total = 0;      // 本次放水总秒数（倒计时起点）
+int tixk_cnt = 0;       // 提醒响铃计数（独立于计时显示，避免共用串台）
+bool night_mode = false;    // 夜间静音：23:00~07:00 蜂鸣器自动静音
+int schedule_hour = -1;     // 定时烧水小时（-1=关闭）
+int schedule_min = 0;       // 定时烧水分钟
+int schedule_last_day = -1; // 防重复触发：记录上次触发的日期
 
 bool yuyb_on = 1;  // 是否开启语音播报
 int jishi = 0;     // 计时器变量
@@ -49,7 +65,7 @@ bool lwda = 0;     //是否允许雷达开始工作
 #define uvww_max 36                               // 水位最大值，按下xx秒。
 int uvww_didh = 4;                                // 水位低档 ，百分比，最大10档
 int uvww_gcdh = 8;                                // 水位高档 ，百分比，最大10档
-int uvww_s = map(uvww_didh, 0, 10, 0, uvww_max);  // 将水位档位映射到实际时间。
+int uvww_s = (uvww_didh * uvww_max + 5) / 10;  // 将水位档位映射到实际时间（四舍五入，避免截断）
 
 U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, /* reset=*/U8X8_PIN_NONE, /* clock=*/scl, /* data=*/sda);
 // U8G2 初始化头文件//
@@ -58,46 +74,56 @@ U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, /* reset=*/U8X8_PIN_NONE, /* c
 const char *ssid = WIFI_SSID;
 const char *password = WIFI_PASSWORD;
 
-void dzji_down(int uvww, bool jxre)  // 舵机工作
+bool work_busy()  // 是否有任务在跑（按压/甩/计时/倒计时显示/提醒任一）
 {
-  if (yzuv == 0) {                             // 变量，水壶是否有水
-    if (digitalRead(KEY12Pin) == LOW) {        // 检测水壶
-      uvww_s = map(uvww, 0, 10, 0, uvww_max);  //根据档位，换算秒数
-      if (jxre == 1) {
-        OLED(6, 0);            //加热图案,0表示一直显示
-        dzji_retry = 0;        // 重置重试计数
-        myservo1.write(down);  // 舵机
-        jxre_ticker.attach_ms(200, dzji_pos);
-        safety_ticker.once(60, safety_up);  // 60秒兜底抬起
-      } else {
-        u8g2.clearBuffer();
-        u8g2.setFont(u8g2_font_inr49_mf);      // 显示档位
-        String uvwwStr = String(uvww) + "0%";  // 转换为字符串
-        u8g2.setCursor(0, 63);
-        u8g2.println(uvwwStr);  //显示为30%
-        u8g2.sendBuffer();
+  return jxre_ticker.active() || dzji_ticker.active() || drop_ticker.active() || jiui_ticker.active() || tixk_ticker.active();
+}
 
-        myservo1.write(down);  // 舵机
-        OLED(1, 500);          // 计时
-        //不加热，则水位再增加3秒
-        dzji_ticker.once(uvww_s + 2, [uvww_s]() {
-          dzji_up(0);
-        });
-        safety_ticker.once(60, safety_up);  // 60秒兜底抬起
-      }
-    } else {
-      // 【无水壶】
-      jxre_ticker.once_ms(100, []() {  //延迟播报
-        TX_yuyb(5);                    // 请放入水壶
-      });
-      OLED(5, 2000);
-    }
-  } else {
-    // 【变量，水壶里还有水】
-    jxre_ticker.once_ms(1500, []() {
+void dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=放水+加热，2=只加热
+{
+  log_event(String(uvww) + "档" + (jxre == 0 ? "放水" : (jxre == 1 ? "放水+加热" : "只加热")));
+  if (yzuv == 1 && jxre != 2) {  // 壶里还有水（只加热模式跳过：加热无溢水风险）
+    jxre_ticker.once_ms_scheduled(1500, []() {  // 延迟播报
       TX_yuyb(4);
     });
     OLED(7, 2000);
+    return;
+  }
+
+  if (digitalRead(KEY12Pin) == LOW) {          // 检测水壶
+    uvww_s = (uvww * uvww_max + 5) / 10;       // 根据档位换算秒数（四舍五入）
+    if (jxre >= 1) {
+      dzji_heat_only = (jxre == 2);             // 只加热：压到加热灯亮后直接抬起
+      cnt_level = uvww;                         // 记录档位（倒计时表头显示用）
+      // 交互顺序：档位百分比（约 1 秒确认）→ 加热图标（按压中）→ 倒计时（红灯亮后）
+      u8g2.clearBuffer();
+      u8g2.setFont(u8g2_font_inr49_mf);
+      u8g2.setCursor(0, 63);
+      u8g2.println(String(uvww) + "0%");
+      u8g2.sendBuffer();
+      OLED_ticker.once_ms_scheduled(1000, []() {  // 1 秒后转入加热图标（若仍在按压/甩）
+        if (jxre_ticker.active() || drop_ticker.active()) OLED(6, 0);
+      });
+      dzji_retry = 0;                           // 重置按压阶段
+      myservo1.write(down);                     // 舵机
+      jxre_ticker.attach_ms_scheduled(200, dzji_pos);  // 【第一步】渐进按压
+      safety_ticker.once_scheduled(60, safety_up);     // 60秒兜底抬起
+    } else {
+      cnt_start(uvww, uvww_s + 2, true);  // 放水倒计时（含 2 秒补偿按压，数到 0 抬起；先显示百分比）
+
+      myservo1.write(down);  // 舵机
+      //不加热，则水位再增加3秒
+      dzji_ticker.once_scheduled(uvww_s + 2, [uvww_s]() {
+        dzji_up(0);
+      });
+      safety_ticker.once_scheduled(60, safety_up);  // 60秒兜底抬起
+    }
+  } else {
+    // 【无水壶】
+    jxre_ticker.once_ms_scheduled(100, []() {  //延迟播报
+      TX_yuyb(5);                               // 请放入水壶
+    });
+    OLED(5, 2000);
   }
 }
 
@@ -108,7 +134,7 @@ void safety_up()  // 兜底抬起：任何场景下舵机持续按压超过60秒
 }
 
 
-void dzji_pos()  // 渐进按压至加热（7°粗调 + 3°精调）
+void dzji_pos()  // 【第一步】渐进按压至加热（7°粗调 + 3°精调）
 {
   int step = (pos < 130) ? 7 : 3;  // 前 7°/次粗调，后 3°/次精调
   pos += step;
@@ -117,36 +143,44 @@ void dzji_pos()  // 渐进按压至加热（7°粗调 + 3°精调）
     pos = down;                          // 重置
     if (digitalRead(KEY22Pin) == LOW) {  // 成功加热
       TX_yuyb(2);                        // 开始加热
-      myservo1.write(down);              // 舵机
-      OLED(1, 500);                      // 计时
-      dzji_ticker.once(uvww_s, [uvww_s]() {
+      if (dzji_heat_only) {              // 只加热：点亮即抬起，进入加热完成监控
         dzji_up(0);
-      });
-    } else {  // 第一次渐进失败，进入第二次"甩"模式
+      } else {
+        myservo1.write(down);                       // 舵机
+        cnt_start(cnt_level, uvww_s, false);        // 百分比已在按下时显示过，直接进倒计时
+        dzji_ticker.once_scheduled(uvww_s, [uvww_s]() {
+          dzji_up(0);
+        });
+      }
+    } else {  // 【第二步】渐进压到极限仍没点燃 → 改用「甩」
       dzji_retry = 1;
-      dzji_drop_fast(130);
+      dzji_drop_fast(drop1);
     }
   } else {
     myservo1.write(pos);  // 按下后，下次再检测电平
   }
 }
 
-void dzji_drop_fast(int target_angle)  // 甩的方式按压：抬起后直接跳到目标角度
+void dzji_drop_fast(int target_angle)  // 【第二步】甩：抬到复位角后一次拍到目标角
 {
   myservo1.write(up);  // 先抬起，让按键自然回弹
-  jxre_ticker.once_ms(650, [target_angle]() {  // 650ms 后甩下
+  drop_ticker.once_ms_scheduled(650, [target_angle]() {  // 650ms 后甩下
     myservo1.write(target_angle);
-    jxre_ticker.once_ms(600, [target_angle]() {  // 600ms 后检测电平
+    drop_ticker.once_ms_scheduled(600, [target_angle]() {  // 600ms 后检测电平
       if (digitalRead(KEY22Pin) == LOW) {  // 成功加热
         TX_yuyb(2);
-        OLED(1, 500);
-        dzji_ticker.once(uvww_s, [uvww_s]() {
+        if (dzji_heat_only) {  // 只加热：点亮即抬起，进入加热完成监控
           dzji_up(0);
-        });
-      } else if (target_angle == 130) {  // 第二次失败，尝试最大角度
+        } else {
+          cnt_start(cnt_level, uvww_s, false);  // 百分比已在按下时显示过，直接进倒计时
+          dzji_ticker.once_scheduled(uvww_s, [uvww_s]() {
+            dzji_up(0);
+          });
+        }
+      } else if (target_angle == drop1) {  // 第 1 档没按到 → 再甩第 2 档
         dzji_retry = 2;
-        dzji_drop_fast(150);
-      } else {  // 第三次失败，报错
+        dzji_drop_fast(drop2);
+      } else {  // 渐进 + 两档甩都按不到 → 报错
         dzji_up(1);
         TX_yuyb(6);  // 加热失败
         OLED(4, 8000);
@@ -159,11 +193,15 @@ void dzji_drop_fast(int target_angle)  // 甩的方式按压：抬起后直接�
 
 void dzji_up(int stop)  // 舵机抬起复位，0完成烧水，1停止，2中止并语音
 {
+  if (stop == 2) log_event("停止");
+  if (stop == 1) log_event("中断停止");
   myservo1.write(up);      // 舵机
   safety_ticker.detach();  // 取消兜底计时（舵机已抬起）
   pos = down;              // 重置舵机角度，防止 dzji_pos 中途中止后残留中间值
+  dzji_heat_only = 0;      // 复位只加热标志
   jishi = 0;               // 清零计时器
   jxre_ticker.detach();
+  drop_ticker.detach();
   dzji_ticker.detach();
   tixk_ticker.detach();
   jiui_ticker.detach();  // 停止 ticker
@@ -172,8 +210,8 @@ void dzji_up(int stop)  // 舵机抬起复位，0完成烧水，1停止，2中�
     yzuv = 1;                          // 水壶有水
     if (digitalRead(KEY22Pin) == LOW)  // 检测到正在加热，监测加热完成
     {
-      jishi = 0;                           // 清零计时器
-      jiui_ticker.attach_ms(1000, jiui2);  // 每隔一秒钟调用函数一次
+      jishi = 0;                                // 清零计时器
+      jiui_ticker.attach_ms_scheduled(1000, jiui2);  // 每隔一秒钟调用函数一次
     }
   } else {
     yzuv = 0;  // 中止，水壶无水
@@ -184,26 +222,53 @@ void dzji_up(int stop)  // 舵机抬起复位，0完成烧水，1停止，2中�
   }
 }
 
-void jiui2()  // 计时，监测加热是否完成
+void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基于历史平均）
 {
   jishi++;
+
+  // 烧水倒计时显示（替代原来的黑屏）
+  uint16_t avg = log_boil_avg();
+  String label, timeStr;
+  int m, s;
+  if (avg > 0 && jishi < avg) {
+    int remain = avg - jishi;
+    m = remain / 60; s = remain % 60;
+    label = "烧水中";
+  } else if (avg > 0 && jishi >= avg) {
+    m = jishi / 60; s = jishi % 60;
+    label = "已超时";
+  } else {
+    m = jishi / 60; s = jishi % 60;
+    label = "烧水中";
+  }
+  timeStr = String(m < 10 ? "0" : "") + String(m) + ":" + String(s < 10 ? "0" : "") + String(s);
+
+  u8g2.clearBuffer();
+  u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
+  u8g2.drawUTF8(40, 14, label.c_str());
+  u8g2.setFont(u8g2_font_inr49_mf);
+  u8g2.setCursor(max(0, (128 - 60) / 2), 63);
+  u8g2.print(timeStr);
+  u8g2.sendBuffer();
+
   if (digitalRead(KEY22Pin) == HIGH) {
     // 检测到高电平，完成烧水
+    log_boil_complete(jishi);
+    log_event("烧水完成 " + String(jishi) + "秒（平均" + String(log_boil_avg()) + "秒）");
     jishi = 0;
     jiui_ticker.detach();                 // 停止计时器
     tixk(10 * 60, 600, 2 * 1000, 3 + 1);  // 长提醒，10分钟后提醒3次
     OLED(3, 3500);                        // 显示烧水完成的图示
-    jxre_ticker.once_ms(1800, []() {      //延迟播报
-      TX_yuyb(3);                         // 已完成烧水
+    jxre_ticker.once_ms_scheduled(1800, []() {  //延迟播报
+      TX_yuyb(3);                               // 已完成烧水
     });
-    return;  // 立即结束函数，不会继续执行后面的代码。
+    return;  // 立即结束函数
   }
   if (jishi > 600) {
     // 时间超过600秒,10分钟，持续加热，触发报警
+    log_event("加热异常 持续" + String(jishi) + "秒");
     jishi = 0;
     jiui_ticker.detach();  // 停止计时器
-    // dzji_up(1);
-    // 文字提醒
     u8g2.clearBuffer();
     u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
     u8g2.drawUTF8(20, 20, "饮水机故障x");
@@ -214,18 +279,24 @@ void jiui2()  // 计时，监测加热是否完成
 }
 
 void beep(int ms) {
+  // 夜间静音：23:00~07:00 不响
+  if (night_mode && ntp_is_valid()) {
+    int h = ntp_hour();
+    if (h >= 23 || h < 7) return;
+  }
   beep_ticker.detach();            // 停止
   digitalWrite(beepPin, beepING);  // 声音开
-  beep_ticker.once_ms(ms, []() {
+  beep_ticker.once_ms_scheduled(ms, []() {
     digitalWrite(beepPin, !beepING);
   });  // 定时器,100毫秒后关声音
 }
 
-void tixk(int s, int ms, int intv, int num) {       // xx秒后开始提醒，时长xx毫秒，间隔xx毫秒，xx次停止
-  tixk_ticker.once(s, [ms, intv, num]() {           // xx秒后开始提醒。// 匿名函数方式调用1//[]内为捕获变量
-    tixk_ticker.attach_ms(intv + ms, [ms, num]() {  // 间隔xx毫秒。// 匿名函数方式调用2
-      jishi++;
-      if (jishi < num) {  // xx次停止。
+void tixk(int s, int ms, int intv, int num) {  // xx秒后开始提醒，时长xx毫秒，间隔xx毫秒，xx次停止
+  tixk_cnt = 0;                                 // 独立计数，不与倒计时/加热计时串台
+  tixk_ticker.once_scheduled(s, [ms, intv, num]() {  // xx秒后开始提醒
+    tixk_ticker.attach_ms_scheduled(intv + ms, [ms, num]() {  // 间隔xx毫秒
+      tixk_cnt++;
+      if (tixk_cnt < num) {  // xx次停止。
         beep(ms);
       } else {
         //响铃之后
@@ -286,6 +357,7 @@ void setup() {
     ArduinoOTA.setHostname("Water Add");
     ArduinoOTA.setPassword(OTA_PASSWORD);
     ArduinoOTA.begin();
+    log_event("WiFi已连接 " + String(ssid));
   }
 
   TX_yuyb(9);  // 已连接WIFI,语音
@@ -294,6 +366,19 @@ void setup() {
   u8g2.clearBuffer();
   u8g2.sendBuffer();   // 清空显存
   myservo1.write(up);  // 舵机复位
+
+  EEPROM.begin(16);
+  yun_pct_heat = (EEPROM.read(0) == 1) ? 1 : 0;  // 云端百分比命令模式（0=只放水，1=放水+加热）
+  cnt_style = (EEPROM.read(1) == 0) ? 0 : 1;     // 放水倒计时样式（EEPROM 写 0=同屏；未写或写 1=分开，默认分开）
+  night_mode = (EEPROM.read(2) == 1);             // 夜间静音
+  schedule_hour = (int8_t)EEPROM.read(3);         // 定时烧水小时（-1=关闭）
+  schedule_min = EEPROM.read(4);                  // 定时烧水分钟
+
+  log_init();    // LittleFS 初始化 + 读取烧水历史
+  ntp_setup();   // NTP 时间同步（异步，不阻塞启动）
+
+  web_setup();   // 启动网页控制服务
+  mqtt_setup();  // 巴法云 MQTT（异步连接，不阻塞启动）
 }
 
 void loop() {
@@ -303,4 +388,19 @@ void loop() {
   KEY13.tick();
   RX_su();              //串口接受
   ArduinoOTA.handle();  // OTA升级
+  web_loop();    // 处理网页请求
+  mqtt_loop();   // 巴法云 MQTT 维护（重连/心跳/状态回显）
+  ntp_loop();    // NTP 时间同步维护（15 分钟校准）
+
+  // 定时烧水检查（每圈检查，只在精确匹配时触发一次）
+  if (schedule_hour >= 0 && ntp_is_valid() && !work_busy() && yzuv == 0) {
+    if (ntp_hour() == schedule_hour && ntp_minute() == schedule_min) {
+      int today = ntp_epoch() / 86400;  // 今天是第几天（防止同一分钟重复触发）
+      if (today != schedule_last_day) {
+        schedule_last_day = today;
+        log_event("定时烧水触发");
+        dzji_down(8, 1);  // 高档放水+加热
+      }
+    }
+  }
 }

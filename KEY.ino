@@ -4,9 +4,11 @@ unsigned long last_kettle_event = 0;  // 上次水壶事件时间戳，用于 KE
 
 //=========================按键1=========================================
 
-void attachKEY1() {  //短按
-  dzji_up(2);        //舵机抬起复位，0完成烧水，1中途停止，2中止并语音
-  beep(100);         //蜂鸣器
+void attachKEY1() {  //短按：有任务→停止并播报；空闲→仅蜂鸣确认（不空喊「已停止」）
+  if (work_busy()) {
+    dzji_up(2);  //舵机抬起复位，0完成烧水，1中途停止，2中止并语音
+  }
+  beep(100);  //蜂鸣器
   //  int currentAngle = myservo1.read();  // 读取舵机当前角度
   //   if (currentAngle != up) {  // 如果舵机当前角度不是复位角度，说明舵机正在工作
   //     dzji_up(2);  //舵机抬起复位，0中途停止，1,完成烧水，2中止并语音
@@ -23,15 +25,21 @@ void attachDoubleClickKEY1() {  //双击
 }
 
 
-void attachDuringLongPressKEY1() {  //长按
+void attachLongPressStartKEY1() {  //长按开始：触发一次低档放水+加热
   beep(400);
   dzji_down(uvww_didh, 1);  //低档放水，加热
 }
+
+void attachDuringLongPressKEY1() {  //长按保持：蜂鸣反馈（动作已在开始时触发，不再重复）
+  beep(400);
+}
 //=========================按键2=========================================
 
-void attachKEY2() {  //短按
-  dzji_up(2);        //舵机抬起复位
-  beep(100);         //蜂鸣器
+void attachKEY2() {  //短按：有任务→停止并播报；空闲→仅蜂鸣确认
+  if (work_busy()) {
+    dzji_up(2);  //舵机抬起复位
+  }
+  beep(100);  //蜂鸣器
 }
 
 void attachDoubleClickKEY2() {  //双击
@@ -39,9 +47,13 @@ void attachDoubleClickKEY2() {  //双击
   dzji_down(uvww_gcdh, 0);  //高档放水，不加热
 }
 
-void attachDuringLongPressKEY2() {  //长按
+void attachLongPressStartKEY2() {  //长按开始：触发一次高档放水+加热
   beep(400);
   dzji_down(uvww_gcdh, 1);
+}
+
+void attachDuringLongPressKEY2() {  //长按保持：蜂鸣反馈
+  beep(400);
 }
 
 //=========================按键KEY12，烧水壶=========================================
@@ -71,9 +83,42 @@ void attachLongPressStop12() {
 void attachLongPressStart13() {
   if (lwda == 1) {    //允许雷达工作
     if (yzuv == 1) {  //水壶有水
+      // 先显示原有的喝水提醒图标（8 秒），再显示时间 + 状态（10 秒后灭屏）
       OLED(10, 8000);
       lwda = 0;
       tixk(20, 50, 50, 0);  // x秒之后标记下次雷达工作
+      jxre_ticker.once_ms_scheduled(8000, []() {
+        if (ntp_is_valid()) {
+          u8g2.clearBuffer();
+          u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
+          u8g2.drawUTF8(32, 14, "水已烧好");
+          u8g2.setFont(u8g2_font_inr49_mf);
+          u8g2.setCursor(20, 63);
+          u8g2.print(ntp_time_str());
+          u8g2.sendBuffer();
+          OLED_ticker.once_ms_scheduled(10000, []() {
+            if (!work_busy()) {
+              u8g2.clearBuffer();
+              u8g2.sendBuffer();
+            }
+          });
+        }
+      });
+    } else {
+      // 没水：只显示时间（10 秒后灭屏）
+      if (ntp_is_valid()) {
+        u8g2.clearBuffer();
+        u8g2.setFont(u8g2_font_logisoso62_tn);
+        u8g2.setCursor(16, 63);
+        u8g2.print(ntp_time_str());
+        u8g2.sendBuffer();
+        OLED_ticker.once_ms_scheduled(10000, []() {
+          if (!work_busy()) {
+            u8g2.clearBuffer();
+            u8g2.sendBuffer();
+          }
+        });
+      }
     }
   }
 }
@@ -88,9 +133,11 @@ void KEY_OneButton() {
 
   KEY1.attachClick(attachKEY1);
   KEY1.attachDoubleClick(attachDoubleClickKEY1);
+  KEY1.attachLongPressStart(attachLongPressStartKEY1);
   KEY1.attachDuringLongPress(attachDuringLongPressKEY1);
   KEY2.attachClick(attachKEY2);
   KEY2.attachDoubleClick(attachDoubleClickKEY2);
+  KEY2.attachLongPressStart(attachLongPressStartKEY2);
   KEY2.attachDuringLongPress(attachDuringLongPressKEY2);
 
   KEY12.attachLongPressStart(attachLongPressStart12);
@@ -102,25 +149,51 @@ void KEY_OneButton() {
 
 
 
-void jiui()  // 显示器输出 计时
+void draw_cnt_frame(int remain)  // 倒计时帧：同屏式=档位表头+大数字；分开式=纯大数字
 {
-  jishi++;
-  u8g2.clearBuffer();                     // 清空显存
-  u8g2.setFont(u8g2_font_logisoso62_tn);  // 【数字图案】
-  u8g2.setCursor(30, 63);
-  u8g2.println(jishi);  // 显示
+  u8g2.clearBuffer();
+  if (cnt_style == 0) {
+    u8g2.setFont(u8g2_font_wqy16_t_gb2312a);  // 顶行：档位 + 百分比（中文需 drawUTF8 解码，print 会乱码）
+    u8g2.drawUTF8(0, 16, (String(cnt_level) + "档 " + String(cnt_level) + "0%").c_str());
+    u8g2.setFont(u8g2_font_inr49_mf);  // 中部：剩余秒数（大数字）
+    u8g2.setCursor(34, 63);
+    u8g2.println(remain);
+  } else {
+    u8g2.setFont(u8g2_font_logisoso62_tn);  // 纯大数字（沿用原计时字体）
+    u8g2.setCursor(30, 63);
+    u8g2.println(remain);
+  }
   u8g2.sendBuffer();
 }
 
-void OLED(int OLED_do, int ms)  // 显示模式，停留时长xx毫秒，0表示一直显示
+void cnt_start(int level, int total, bool show_pct)  // 开始放水倒计时；show_pct=按下时未显示过百分比则先显示 1 秒
+{
+  cnt_level = level;
+  cnt_total = total;
+  jishi = total;
+  if (cnt_style == 0 || !show_pct) {
+    draw_cnt_frame(total);  // 同屏式，或百分比已显示过：倒计时首帧立即上屏
+  } else {
+    u8g2.clearBuffer();
+    u8g2.setFont(u8g2_font_inr49_mf);  // 分开式：先大字显示档位约 1 秒，再转入倒计时
+    u8g2.setCursor(0, 63);
+    u8g2.println(String(level) + "0%");
+    u8g2.sendBuffer();
+  }
+  jiui_ticker.attach_ms_scheduled(1000, jiui);
+}
+
+void jiui()  // 放水倒计时：每秒减一并刷新；到 0 的抬起由 dzji_ticker 独立保证
+{
+  if (jishi > 0) jishi--;
+  draw_cnt_frame(jishi);
+}
+
+void OLED(int OLED_do, int ms)  // 显示模式，停留时长xx毫秒，0表示一直显示（放水倒计时改用 cnt_start）
 {
   OLED_ticker.detach();
-  if (OLED_do == 1) {                   // 显示屏计时
-    jishi = 0;                          // 清零计时器
-    jiui_ticker.attach_ms(1000, jiui);  // 每隔一秒钟调用函数一次
-  } else {
-    u8g2.clearBuffer();  // 清空显存
-    switch (OLED_do) {   // 屏幕显示内容
+  u8g2.clearBuffer();  // 清空显存
+  switch (OLED_do) {   // 屏幕显示内容
       case 2:
         u8g2.drawXBMP(32, 0, 64, 64, logo_2);  // 【标志logo图案】显示图案64*64
         break;
@@ -152,16 +225,14 @@ void OLED(int OLED_do, int ms)  // 显示模式，停留时长xx毫秒，0表示
       case 10:
         u8g2.drawXBMP(32, 0, 64, 64, kafw_10);  // 【咖啡图案】
         break;
-    }
-    u8g2.sendBuffer();  // 发送内容到屏幕
-    if (ms != 0) {
-      OLED_ticker.once_ms(ms, []() {
-        u8g2.clearBuffer();
-        u8g2.sendBuffer();  // 清空显存
-      });
-    }
-
-  }  // 显示器输出end
+  }
+  u8g2.sendBuffer();  // 发送内容到屏幕
+  if (ms != 0) {
+    OLED_ticker.once_ms_scheduled(ms, []() {
+      u8g2.clearBuffer();
+      u8g2.sendBuffer();  // 清空显存
+    });
+  }
 }
 
 void TX_yuyb(int yuyb) {  // 串口发送，语音播报
@@ -208,14 +279,16 @@ void TX_yuyb(int yuyb) {  // 串口发送，语音播报
   }
 }
 
-void RX_su() {                       // 串口语音接收
-  if (ESPserial.available() >= 5) {  // 长度至少为5，避免缓冲区累积导致死锁
+void RX_su() {  // 串口语音接收（逐字节对齐帧头：丢字节后可自愈重同步，根治偶发失效）
+  while (ESPserial.available() >= 5) {
+    if (ESPserial.peek() != (byte)0xaa) {
+      ESPserial.read();  // 丢弃错位的杂字节，继续向后找帧头
+      continue;
+    }
     for (int i = 0; i <= 4; i++) {
       uart_cmd[i] = char(ESPserial.read());
     }
     if (uart_cmd[0] == 0xaa && uart_cmd[1] == 0x55 && uart_cmd[3] == 0x55 && uart_cmd[4] == 0xaa) {
-      // Serial.print("check!");
-      // Serial.print(uart_cmd[2],HEX);
       switch (uart_cmd[2]) {  // 0x01 cmd to get temp   AA 55 01 55 AA
         case 0x11:            // 语音唤醒：你好饮水机
           OLED(8, 3000);      // 狗头图案
@@ -224,7 +297,7 @@ void RX_su() {                       // 串口语音接收
           dzji_up(2);
           break;
         case 0x01:  // 开始自动烧水
-          dzji_down(uvww_gcdh-1, 1);
+          dzji_down(uvww_gcdh - 1, 1);
           break;
         case 0x02:  // 少烧一点水
           dzji_down(uvww_didh, 1);
@@ -273,11 +346,11 @@ void RX_su() {                       // 串口语音接收
           break;
 
         case 0x31:          // 开始放水|开始自动放水|放水|冷水
-          dzji_down(uvww_gcdh+1, 0);  // 水位1~10，是否加热01
+          dzji_down(uvww_gcdh + 1, 0);  // 水位1~10，是否加热01
           break;
 
         case 0x32:          // 放一点水
-          dzji_down(uvww_didh+1, 0);  // 水位1~10，是否加热01
+          dzji_down(uvww_didh + 1, 0);  // 水位1~10，是否加热01
           break;
 
         case 0x33:           // 放一壶水|一壶冷水
@@ -289,5 +362,6 @@ void RX_su() {                       // 串口语音接收
           break;
       }
     }
+    // 帧校验失败：这 5 字节作废，循环继续向后对齐（不再永久失步）
   }
 }

@@ -1,0 +1,104 @@
+// =====================================================================
+//  NTP 网络时间同步（v4.5.0）
+//
+//  启动时连 WiFi 后从 NTP 服务器获取标准时间，之后每 15 分钟
+//  自动校准一次。WiFi 断开时内部时钟继续走（每天偏 1~2 秒）。
+//
+//  对外提供：
+//    ntp_setup()     — setup() 末尾调用（异步获取首次时间）
+//    ntp_loop()      — loop() 中调用（定期校准）
+//    ntp_hour()      — 当前小时（0~23）
+//    ntp_minute()    — 当前分钟（0~59）
+//    ntp_time_str()  — "HH:MM" 字符串
+//    ntp_is_valid()  — 是否已获取到有效时间
+// =====================================================================
+#include <WiFiUdp.h>
+
+WiFiUDP ntp_udp;
+unsigned long ntp_last_sync = 0;
+unsigned long ntp_boot_offset = 0;   // NTP 时间 - millis() 偏移
+bool ntp_valid = false;
+const int NTP_SYNC_INTERVAL = 900000;  // 15 分钟（毫秒）
+
+const char *ntp_server = "ntp1.aliyun.com";
+const int ntp_timezone = 8;  // 北京时间 UTC+8
+
+void ntp_setup() {
+  ntp_udp.begin(8888);
+  ntp_request();
+}
+
+void ntp_loop() {
+  if (!ntp_valid || (millis() - ntp_last_sync > NTP_SYNC_INTERVAL)) {
+    ntp_request();
+  }
+  ntp_response();
+}
+
+void ntp_request() {
+  if (WiFi.status() != WL_CONNECTED) return;
+
+  IPAddress timeServer;
+  if (!WiFi.hostByName(ntp_server, timeServer)) return;
+
+  // 发送 NTP 请求（48 字节，前 12 字节有值，其余清零）
+  uint8_t packet[48] = {0};
+  packet[0] = 0b11100011;  // LI, Version, Mode
+  packet[1] = 0;           // Stratum
+  packet[2] = 6;           // Polling Interval
+  packet[3] = 0xEC;        // Peer Clock Precision
+
+  ntp_udp.beginPacket(timeServer, 123);
+  ntp_udp.write(packet, 48);
+  ntp_udp.endPacket();
+}
+
+void ntp_response() {
+  if (ntp_udp.parsePacket() == 0) return;
+
+  uint8_t packet[48];
+  ntp_udp.read(packet, 48);
+
+  // 位移时间戳在第 40~43 字节（1900 年起的秒数）
+  unsigned long high = word(packet[40], packet[41]);
+  unsigned long low = word(packet[42], packet[43]);
+  unsigned long secs_since_1900 = high << 16 | low;
+
+  if (secs_since_1900 == 0) return;
+
+  // 转换为 1970 年起的秒数，再加时区偏移
+  unsigned long epoch = secs_since_1900 - 2208988800UL;
+  epoch += ntp_timezone * 3600;
+
+  // 记录偏移：当前 NTP 时间 - millis()
+  ntp_boot_offset = epoch - millis() / 1000;
+  ntp_valid = true;
+  ntp_last_sync = millis();
+}
+
+unsigned long ntp_epoch() {
+  if (!ntp_valid) return 0;
+  return ntp_boot_offset + millis() / 1000;
+}
+
+int ntp_hour() {
+  if (!ntp_valid) return -1;
+  return (ntp_epoch() % 86400UL) / 3600;
+}
+
+int ntp_minute() {
+  if (!ntp_valid) return -1;
+  return (ntp_epoch() % 3600) / 60;
+}
+
+String ntp_time_str() {
+  if (!ntp_valid) return "";
+  int h = ntp_hour();
+  int m = ntp_minute();
+  String s = (h < 10 ? "0" : "") + String(h) + ":" + (m < 10 ? "0" : "") + String(m);
+  return s;
+}
+
+bool ntp_is_valid() {
+  return ntp_valid;
+}
