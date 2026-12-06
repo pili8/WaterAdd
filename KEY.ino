@@ -90,11 +90,14 @@ void attachLongPressStart13() {
       jxre_ticker.once_ms_scheduled(8000, []() {
         if (ntp_is_valid()) {
           u8g2.clearBuffer();
+          // 第一行中文 + 下方时间（logisoso32 含冒号，居中不出界）
           u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
-          u8g2.drawUTF8(32, 14, "水已烧好");
-          u8g2.setFont(u8g2_font_inr49_mf);
-          u8g2.setCursor(20, 63);
-          u8g2.print(ntp_time_str());
+          u8g2.drawUTF8(24, 14, "水已烧好");
+          u8g2.setFont(u8g2_font_logisoso32_tn);
+          String ts = ntp_time_str();  // "14:30"
+          int tw = u8g2.getStrWidth(ts.c_str());
+          u8g2.setCursor(max(0, (128 - tw) / 2), 58);
+          u8g2.print(ts);
           u8g2.sendBuffer();
           OLED_ticker.once_ms_scheduled(10000, []() {
             if (!work_busy()) {
@@ -105,12 +108,14 @@ void attachLongPressStart13() {
         }
       });
     } else {
-      // 没水：只显示时间（10 秒后灭屏）
+      // 没水：纯时钟（logisoso32 居中）
       if (ntp_is_valid()) {
         u8g2.clearBuffer();
-        u8g2.setFont(u8g2_font_logisoso62_tn);
-        u8g2.setCursor(16, 63);
-        u8g2.print(ntp_time_str());
+        u8g2.setFont(u8g2_font_logisoso32_tn);
+        String ts = ntp_time_str();  // "14:30"
+        int tw = u8g2.getStrWidth(ts.c_str());
+        u8g2.setCursor(max(0, (128 - tw) / 2), 58);
+        u8g2.print(ts);
         u8g2.sendBuffer();
         OLED_ticker.once_ms_scheduled(10000, []() {
           if (!work_busy()) {
@@ -149,20 +154,12 @@ void KEY_OneButton() {
 
 
 
-void draw_cnt_frame(int remain)  // 倒计时帧：同屏式=档位表头+大数字；分开式=纯大数字
+void draw_cnt_frame(int remain)  // 倒计时帧：纯大数字（分开式）
 {
   u8g2.clearBuffer();
-  if (cnt_style == 0) {
-    u8g2.setFont(u8g2_font_wqy16_t_gb2312a);  // 顶行：档位 + 百分比（中文需 drawUTF8 解码，print 会乱码）
-    u8g2.drawUTF8(0, 16, (String(cnt_level) + "档 " + String(cnt_level) + "0%").c_str());
-    u8g2.setFont(u8g2_font_inr49_mf);  // 中部：剩余秒数（大数字）
-    u8g2.setCursor(34, 63);
-    u8g2.println(remain);
-  } else {
-    u8g2.setFont(u8g2_font_logisoso62_tn);  // 纯大数字（沿用原计时字体）
-    u8g2.setCursor(30, 63);
-    u8g2.println(remain);
-  }
+  u8g2.setFont(u8g2_font_logisoso62_tn);
+  u8g2.setCursor(30, 63);
+  u8g2.println(remain);
   u8g2.sendBuffer();
 }
 
@@ -171,8 +168,8 @@ void cnt_start(int level, int total, bool show_pct)  // 开始放水倒计时；
   cnt_level = level;
   cnt_total = total;
   jishi = total;
-  if (cnt_style == 0 || !show_pct) {
-    draw_cnt_frame(total);  // 同屏式，或百分比已显示过：倒计时首帧立即上屏
+  if (!show_pct) {
+    draw_cnt_frame(total);  // 百分比已显示过：倒计时首帧立即上屏
   } else {
     u8g2.clearBuffer();
     u8g2.setFont(u8g2_font_inr49_mf);  // 分开式：先大字显示档位约 1 秒，再转入倒计时

@@ -253,7 +253,7 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
 {
   jishi++;
 
-  // 烧水倒计时显示（logisoso62 大字，只显示秒数，避免冒号字体缺失）
+  // 烧水倒计时：第一行中文提示 + 下方大数字（logisoso32，居中不出界）
   uint16_t avg = log_boil_estimate(uvww_s);
   int display_sec;
   const char *label;
@@ -269,11 +269,11 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
   }
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
-  u8g2.drawUTF8(40, 14, label);
-  u8g2.setFont(u8g2_font_logisoso62_tn);
+  u8g2.drawUTF8(24, 14, label);
+  u8g2.setFont(u8g2_font_logisoso32_tn);
   String secStr = String(display_sec);
   int tw = u8g2.getStrWidth(secStr.c_str());
-  u8g2.setCursor(max(0, (128 - tw) / 2), 63);
+  u8g2.setCursor(max(0, (128 - tw) / 2), 58);
   u8g2.print(secStr);
   u8g2.sendBuffer();
 
