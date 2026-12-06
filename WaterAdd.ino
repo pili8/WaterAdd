@@ -81,6 +81,7 @@ void dzji_heat_success() {
   if (dzji_heat_only) {
     dzji_up(0);
   } else {
+    myservo1.write(down);  // 舵机从加热角度切到放水角度（115°）
     cnt_start(cnt_level, uvww_s, false);
     dzji_ticker.once_scheduled(uvww_s, [uvww_s]() {
       dzji_up(0);
