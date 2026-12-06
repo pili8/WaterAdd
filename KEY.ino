@@ -2,11 +2,35 @@
 
 unsigned long last_kettle_event = 0;  // 上次水壶事件时间戳，用于 KEY12 抖动保护
 
+// 显示时钟（短按/雷达共用）：有水显示"水已烧好"+时间，没水只显示时间，10 秒后灭屏
+void showClock() {
+  if (!ntp_is_valid()) return;  // 没有网络时间就不显示
+  u8g2.clearBuffer();
+  if (yzuv == 1) {
+    u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
+    u8g2.drawUTF8(24, 14, "水已烧好");
+  }
+  u8g2.setFont(u8g2_font_logisoso32_tn);
+  String ts = ntp_time_str();
+  int tw = u8g2.getStrWidth(ts.c_str());
+  u8g2.setCursor(max(0, (128 - tw) / 2), 58);
+  u8g2.print(ts);
+  u8g2.sendBuffer();
+  OLED_ticker.once_ms_scheduled(10000, []() {
+    if (!work_busy()) {
+      u8g2.clearBuffer();
+      u8g2.sendBuffer();
+    }
+  });
+}
+
 //=========================按键1=========================================
 
-void attachKEY1() {  //短按：有任务→停止并播报；空闲→仅蜂鸣确认（不空喊「已停止」）
+void attachKEY1() {  //短按：有任务→停止并播报；空闲→显示时钟
   if (work_busy()) {
     dzji_up(2);  //舵机抬起复位，0完成烧水，1中途停止，2中止并语音
+  } else {
+    showClock();
   }
   beep(100);  //蜂鸣器
   //  int currentAngle = myservo1.read();  // 读取舵机当前角度
@@ -35,9 +59,11 @@ void attachDuringLongPressKEY1() {  //长按保持：蜂鸣反馈（动作已在
 }
 //=========================按键2=========================================
 
-void attachKEY2() {  //短按：有任务→停止并播报；空闲→仅蜂鸣确认
+void attachKEY2() {  //短按：有任务→停止并播报；空闲→显示时钟
   if (work_busy()) {
     dzji_up(2);  //舵机抬起复位
+  } else {
+    showClock();
   }
   beep(100);  //蜂鸣器
 }
