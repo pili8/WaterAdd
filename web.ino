@@ -191,7 +191,11 @@ input[type=number]:focus{border-color:var(--blue)}
 <button class="btn bsb bs2" style="align-self:center;padding:6px 24px;margin-top:4px" onclick="schOn()">开启定时</button>
 </div>
 <div class="row">
-<div class="lb">夜间静音<small>23:00~07:00 不响</small></div>
+<div class="lb">总静音<small>随时开关 &#183; 优先于夜间静音</small></div>
+<div class="sw" id="mu_sw" onclick="this.classList.toggle('on');setMute(this.classList.contains('on')?1:0)"></div>
+</div>
+<div class="row">
+<div class="lb">夜间静音<small>23:00~07:00 自动不响</small></div>
 <div class="sw" id="nm_sw" onclick="this.classList.toggle('on');setNight(this.classList.contains('on')?1:0)"></div>
 </div>
 <div class="row" style="border-bottom:none">
@@ -246,6 +250,7 @@ function stp(){api('/stop').then(function(r){return r.text()}).then(function(s){
 function setcnt(v){api('/setcnt?m='+v).then(function(r){return r.text()}).then(function(s){toast(s,true);cntUI(v)}).catch(function(){toast('网络错误',false)});}
 function cntUI(v){CS=v;cs0.className='sg'+(v==0?' act':'');cs1.className='sg'+(v==1?' act':'');}
 function setNight(v){api('/night?on='+v).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
+function setMute(v){api('/mute?on='+v).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
 function nmUI(v){nm_sw.className='sw'+(v?' on':'');}
 function saveServo(){api('/setservo?down='+sv_down.value+'&max='+sv_max.value).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
 function saveLevels(){api('/setlevel?low='+lvl_low.value+'&high='+lvl_high.value).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
@@ -353,13 +358,17 @@ void handleSetmode()  // /setmode?m=0|1&token=：云端百分比命令模式（E
   web_server.send(200, "text/plain", m ? "云端百分比：放水+加热" : "云端百分比：只放水");
 }
 
-void handleSetcnt()  // /setcnt?m=0|1&token=：放水倒计时样式（EEPROM 持久化，重启不丢）
+void handleSetcnt()  // /setcnt?m=0|1&token=：倒计时样式（EEPROM 持久化，重启不丢）
 {
   if (!web_auth()) return;
   int m = (web_server.arg("m") == "1") ? 1 : 0;
   cnt_style = m;
   EEPROM.write(1, m);
   EEPROM.commit();
+  // 倒计时正在运行时立即重绘当前帧（不等下一秒）
+  if (jiui_ticker.active() && cnt_total > 0) {
+    draw_cnt_frame(jishi);
+  }
   web_server.send(200, "text/plain", m ? "倒计时样式：分开显示" : "倒计时样式：同屏显示");
 }
 
@@ -463,6 +472,19 @@ void handleClearLog()  // /clearlog?token=：清除所有记录，重置系数�
   web_server.send(200, "text/plain", "所有记录已清除，预估重置为默认值");
 }
 
+void handleMute()  // /mute?on=0|1&token=：手动总静音开关（EEPROM 持久化）
+{
+  if (!web_auth()) return;
+  if (web_server.hasArg("on")) {
+    mute_all = (web_server.arg("on") == "1");
+  } else {
+    mute_all = !mute_all;
+  }
+  EEPROM.write(10, mute_all ? 1 : 0);
+  EEPROM.commit();
+  web_server.send(200, "text/plain", mute_all ? "总静音：已开启（蜂鸣器完全关闭）" : "总静音：已关闭");
+}
+
 void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设计开机不显示 IP）
 {
   if (WiFi.status() != WL_CONNECTED) {  // 家里 WiFi 连不上时才开热点兜底（此时屏幕提示一次）
@@ -484,6 +506,7 @@ void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设�
   web_server.on("/setservo", handleSetServo);
   web_server.on("/setlevel", handleSetLevel);
   web_server.on("/clearlog", handleClearLog);
+  web_server.on("/mute", handleMute);
   web_server.begin();
 }
 

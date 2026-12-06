@@ -54,6 +54,7 @@ int cnt_level = 0;      // 本次放水档位（倒计时表头显示用）
 int cnt_total = 0;      // 本次放水总秒数（倒计时起点）
 int tixk_cnt = 0;       // 提醒响铃计数（独立于计时显示，避免共用串台）
 bool night_mode = false;    // 夜间静音：23:00~07:00 蜂鸣器自动静音
+bool mute_all = false;      // 手动总静音：随时开关，优先级高于一切（EEPROM 持久化）
 int schedule_hour = -1;     // 定时烧水小时（-1=关闭）
 int schedule_min = 0;       // 定时烧水分钟
 int schedule_last_day = -1; // 防重复触发：记录上次触发的日期
@@ -319,6 +320,8 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
 }
 
 void beep(int ms) {
+  // 总静音优先：手动开了就一律不响
+  if (mute_all) return;
   // 夜间静音：23:00~07:00 不响
   if (night_mode && ntp_is_valid()) {
     int h = ntp_hour();
@@ -328,7 +331,7 @@ void beep(int ms) {
   digitalWrite(beepPin, beepING);  // 声音开
   beep_ticker.once_ms_scheduled(ms, []() {
     digitalWrite(beepPin, !beepING);
-  });  // 定时器,100毫秒后关声音
+  });
 }
 
 void tixk(int s, int ms, int intv, int num) {  // xx秒后开始提醒，时长xx毫秒，间隔xx毫秒，xx次停止
@@ -414,6 +417,7 @@ void setup() {
   schedule_hour = (int8_t)EEPROM.read(3);         // 定时烧水小时（-1=关闭）
   schedule_min = EEPROM.read(4);                  // 定时烧水分钟
   schedule_once = (EEPROM.read(9) == 1);          // 定时模式：true=仅一次
+  mute_all = (EEPROM.read(10) == 1);              // 手动总静音
 
   // 舵机角度（EEPROM 5=down，6=down_max；有效范围校验，无效保持默认）
   int eep_down = EEPROM.read(5);
