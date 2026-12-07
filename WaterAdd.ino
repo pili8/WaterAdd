@@ -41,10 +41,11 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
-int down_max = 160;  // 舵机到底角度，渐进按压上限（2026-12-02 网页标定）
-int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 到底角度 -3°
-int drop2 = down_max + 3;  // 【甩】第 2 档角度 = 到底角度 +3°
+int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
+int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
+int drop2 = down_max + 3;  // 【甩】第 2 档角度 = 深压角度 +3°
 int pos = down;      // 舵机临时转动角度
+int servo_now = 0;   // 舵机当前角度（供网页显示；Servo.read() 在 ESP8266 上不可靠，用变量跟踪）
 int dzji_retry = 0;  // 舵机按压阶段：0=渐进，1=甩1档，2=甩2档，3=失败
 int dzji_heat_only = 0;  // 只加热模式：压到加热灯亮后直接抬起（不放水）
 int yun_pct_heat = 0;   // 云端百分比命令模式：0=只放水，1=放水+加热（网页可设，EEPROM 持久化）
@@ -66,6 +67,7 @@ int cur_op_level = 0;           // 档位
 unsigned long cur_op_start = 0; // 开始时间 millis()
 String cur_op_note = "";        // 附加说明（"（定时）"等）
 bool dzji_heating_ok = false;   // 加热已确认（dzji_pos/dzji_drop_fast 检测到 KEY22 LOW 时置 true）
+bool dzji_stopped = false;      // 已停止标志：dzji_up 置 true，dzji_down 复位；所有迟到回调必须检查此标志后直接返回
 
 bool yuyb_on = 1;  // 是否开启语音播报
 int jishi = 0;     // 计时器变量
@@ -79,15 +81,17 @@ int uvww_s = (uvww_didh * uvww_max + 5) / 10;  // 将水位档位映射到实际
 
 // 加热检测成功后的统一入口：设标志 → 播报 → 分流（只加热抬起 / 放水+加热继续）
 void dzji_heat_success() {
+  if (dzji_stopped) return;  // 用户已停止：忽略迟到的加热检测回调
   dzji_heating_ok = true;
   TX_yuyb(2);
   if (dzji_heat_only) {
     dzji_up(0);
   } else {
     cnt_mode = 1;  // 烧水模式
-    myservo1.write(down);  // 舵机从加热角度切到放水角度
+    servo_write(down);  // 舵机从加热角度切到放水角度
     cnt_start(cnt_level, uvww_s, false);
     dzji_ticker.once_scheduled(uvww_s, [uvww_s]() {
+      if (dzji_stopped) return;  // 迟到回调保护：用户已停止则不执行
       dzji_up(0);
     });
   }
@@ -105,6 +109,12 @@ bool work_busy()  // 是否有任务在跑（按压/甩/计时/倒计时显示/�
   return jxre_ticker.active() || dzji_ticker.active() || drop_ticker.active() || jiui_ticker.active() || tixk_ticker.active();
 }
 
+void servo_write(int angle)  // 舵机统一写入入口：记录当前角度供网页显示
+{
+  servo_now = angle;
+  servo_write(angle);
+}
+
 void log_complete(String result)  // 操作结束时写入一条完整记录
 {
   if (cur_op.length() == 0) return;
@@ -117,6 +127,7 @@ void log_complete(String result)  // 操作结束时写入一条完整记录
 
 void dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=放水+加热，2=只加热
 {
+  dzji_stopped = false;  // 新操作开始，清除停止标志
   cur_op = (jxre == 0 ? "放水" : (jxre == 1 ? "放水+加热" : "只加热"));
   cur_op_level = uvww;
   cur_op_start = millis();
@@ -143,16 +154,18 @@ void dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=放水+加热
         if (jxre_ticker.active() || drop_ticker.active()) OLED(6, 0);
       });
       dzji_retry = 0;                           // 重置按压阶段
-      myservo1.write(down);                     // 舵机
+      servo_write(down);                     // 舵机
       jxre_ticker.attach_ms_scheduled(200, dzji_pos);  // 【第一步】渐进按压
-      safety_ticker.once_scheduled(60, safety_up);     // 60秒兜底抬起
+      // 兜底抬起：取 60 秒与放水总时长+10秒中的较大值（确保长放水不会被提前抬起）
+      safety_ticker.once_scheduled(max(60, uvww_s + 10), safety_up);
     } else {
       cnt_mode = 0;  // 放水模式
       cnt_start(uvww, uvww_s + 2, true);  // 放水倒计时（含 2 秒补偿按压，数到 0 抬起；先显示百分比）
 
-      myservo1.write(down);  // 舵机
+      servo_write(down);  // 舵机
       //不加热，则水位再增加3秒
       dzji_ticker.once_scheduled(uvww_s + 2, [uvww_s]() {
+        if (dzji_stopped) return;  // 迟到回调保护
         dzji_up(0);
       });
       safety_ticker.once_scheduled(60, safety_up);  // 60秒兜底抬起
@@ -166,15 +179,20 @@ void dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=放水+加热
   }
 }
 
-void safety_up()  // 兜底抬起：任何场景下舵机持续按压超过60秒，强制抬起
+void safety_up()  // 兜底抬起：强制回 0°，设停止标志，清理所有定时器
 {
-  myservo1.write(up);
+  dzji_stopped = true;     // 阻止所有迟到回调
+  servo_write(up);
   pos = down;
+  jxre_ticker.detach();
+  drop_ticker.detach();
+  dzji_ticker.detach();
 }
 
 
 void dzji_pos()  // 【第一步】渐进按压至加热（7°粗调 + 3°精调）
 {
+  if (dzji_stopped) return;  // 迟到回调保护：已停止则直接返回
   int step = (pos < 130) ? 7 : 3;  // 前 7°/次粗调，后 3°/次精调
   pos += step;
   if ((pos > down_max) || (digitalRead(KEY22Pin) == LOW)) {
@@ -187,21 +205,25 @@ void dzji_pos()  // 【第一步】渐进按压至加热（7°粗调 + 3°精调
       dzji_drop_fast(drop1);
     }
   } else {
-    myservo1.write(pos);  // 按下后，下次再检测电平
+    servo_write(pos);  // 按下后，下次再检测电平
   }
 }
 
 void dzji_drop_fast(int target_angle)  // 【第二步】甩：抬到复位角后一次拍到目标角
 {
-  myservo1.write(up);  // 先抬起，让按键自然回弹
+  if (dzji_stopped) return;  // 迟到回调保护
+  servo_write(up);  // 先抬起，让按键自然回弹
   drop_ticker.once_ms_scheduled(650, [target_angle]() {  // 650ms 后甩下
-    myservo1.write(target_angle);
+    if (dzji_stopped) return;  // 迟到回调保护
+    servo_write(target_angle);
     drop_ticker.once_ms_scheduled(600, [target_angle]() {  // 600ms 后第一次检测
+      if (dzji_stopped) return;  // 迟到回调保护
       if (digitalRead(KEY22Pin) == LOW) {
         dzji_heat_success();
       } else {
         // 第一次没查到，再等 600ms 查第二次（红灯可能亮得慢）
         drop_ticker.once_ms_scheduled(600, [target_angle]() {  // 再等 600ms 第二次检测
+          if (dzji_stopped) return;  // 迟到回调保护
           if (digitalRead(KEY22Pin) == LOW) {
             dzji_heat_success();
           } else if (target_angle == drop1) {  // 第 1 档没按到 → 再甩第 2 档
@@ -222,7 +244,8 @@ void dzji_drop_fast(int target_angle)  // 【第二步】甩：抬到复位角�
 
 void dzji_up(int stop)  // 舵机抬起复位，0完成烧水，1停止，2中止并语音
 {
-  myservo1.write(up);      // 舵机立即回 0°（放最前面，日志写入不能阻塞舵机动作）
+  dzji_stopped = true;     // 阻止迟到的甩检测回调（fire-and-forget 保护）
+  servo_write(up);      // 舵机立即回 0°（放最前面，日志写入不能阻塞舵机动作）
   safety_ticker.detach();  // 取消兜底计时（舵机已抬起）
   if (stop == 2) {
     log_complete("用户停止");
@@ -352,7 +375,7 @@ void setup() {
   pinMode(beepPin, OUTPUT);
   digitalWrite(beepPin, !beepING);  // 蜂鸣器.设为不发声
   myservo1.attach(servo1);          // 舵机引脚
-  myservo1.write(down / 2);
+  servo_write(down / 2);
 
   send_cmd[0] = 0xaa;
   send_cmd[1] = 0x55;
@@ -399,7 +422,7 @@ void setup() {
   delay(100);
   u8g2.clearBuffer();
   u8g2.sendBuffer();   // 清空显存
-  myservo1.write(up);  // 舵机复位
+  servo_write(up);  // 舵机复位
 
   EEPROM.begin(16);
   yun_pct_heat = (EEPROM.read(0) == 1) ? 1 : 0;  // 云端百分比命令模式（0=只放水，1=放水+加热）
@@ -455,8 +478,7 @@ void loop() {
         cur_op_note = "（定时烧水）";
         if (schedule_once) {
           schedule_hour = -1;  // 仅一次：触发后自动关闭
-          EEPROM.write(3, 255);
-          EEPROM.commit();
+          eep_save(3, 255);
         }
         dzji_down(8, 1);  // 高档放水+加热
       }

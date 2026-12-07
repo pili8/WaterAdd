@@ -127,6 +127,7 @@ void attachLongPressStop12() {
 //=========================按键KEY13，雷达=========================================
 //长按开始
 void attachLongPressStart13() {
+  if (work_busy()) return;  // 操作进行中，雷达不干扰
   // 统一走 showClock：三层防闪（续命+冷却+按键豁免）
   if (yzuv == 1 && lwda == 1) {
     // 有水 + 允许雷达 → 先显示喝水提醒图标 8 秒
@@ -134,7 +135,8 @@ void attachLongPressStart13() {
     lwda = 0;
     tixk(20, 50, 50, 0);
     // 8 秒后图标结束 → 显示时间（冷却检查在 showClock 里）
-    jxre_ticker.once_ms_scheduled(8000, []() {
+    // 用 OLED_ticker 而不是 jxre_ticker（避免与渐进按压冲突）
+    OLED_ticker.once_ms_scheduled(8000, []() {
       showClock(true);
     });
   } else if (yzuv == 0) {

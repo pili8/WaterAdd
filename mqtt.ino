@@ -79,6 +79,7 @@ void bemfa_callback(char *topic, byte *payload, unsigned int length)  // 收到�
     bemfa_publish("off");
   } else if (msg == "on") {
     bemfaPct = BEMFA_DEFAULT_LEVEL * 10;
+    if (work_busy()) dzji_up(2);  // 有任务在跑 → 先停止（防多组 ticker 冲突）
     dzji_down(BEMFA_DEFAULT_LEVEL, 1);  // 打开 = 默认档放水+加热
     bemfa_publish_pct(bemfaPct);
   } else {
@@ -88,6 +89,7 @@ void bemfa_callback(char *topic, byte *payload, unsigned int length)  // 收到�
       if (level < 1) level = 1;
       if (level > 10) level = 10;
       bemfaPct = level * 10;
+      if (work_busy()) dzji_up(2);  // 有任务在跑 → 先停止
       dzji_down(level, yun_pct_heat);  // 模式由网页设置：0=只放水，1=放水+加热
       bemfa_publish_pct(bemfaPct);
     }

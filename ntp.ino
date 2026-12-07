@@ -29,8 +29,9 @@ void ntp_setup() {
 }
 
 void ntp_loop() {
-  // 至少间隔 60 秒才重试（防止 DNS 阻塞主循环）
-  if (millis() - ntp_last_sync > 60000) {
+  // NTP 有效时 15 分钟校准一次；无效时 60 秒重试（防 DNS 频繁阻塞）
+  unsigned long interval = ntp_valid ? NTP_SYNC_INTERVAL : 60000;
+  if (millis() - ntp_last_sync > interval) {
     ntp_request();
   }
   ntp_response();

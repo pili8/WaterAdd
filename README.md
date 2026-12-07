@@ -74,7 +74,7 @@
    #define BEMFA_TOPIC "waterAdd002"
    #define BEMFA_DEFAULT_LEVEL 8
    ```
-2. 根据实际硬件调整 `down`（舵机按下角度）、`down_max`（到底角度）等参数。
+2. 根据实际硬件调整 `down`（舵机按下角度）、`down_max`（深压角度）等参数。
    可通过网页控制页的「舵机标定」面板实时调测。
 
 ## 依赖库
