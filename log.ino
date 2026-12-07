@@ -101,19 +101,26 @@ void log_event(const String &text) {
     f.println(line);
     f.close();
 
-    // 超过 25KB 截断保留后半段
+    // 超过 25KB 截断保留后半段：流式复制（256B 缓冲），避免 12KB 一次性分配
     File f2 = LittleFS.open("/log.txt", "r");
     if (f2 && f2.size() > 25600) {
       f2.seek(f2.size() - 12800);
-      String tail = f2.readString();
-      f2.close();
-      File f3 = LittleFS.open("/log.txt", "w");
+      File f3 = LittleFS.open("/log.tmp", "w");
       if (f3) {
-        f3.print(tail);
+        uint8_t buf[256];
+        while (f2.available()) {
+          size_t n = f2.read(buf, sizeof(buf));
+          if (n == 0) break;
+          f3.write(buf, n);
+        }
         f3.close();
       }
+      f2.close();
+      LittleFS.remove("/log.txt");
+      LittleFS.rename("/log.tmp", "/log.txt");
+    } else if (f2) {
+      f2.close();
     }
-    if (f2) f2.close();
   }
 }
 
@@ -122,10 +129,12 @@ String log_read() {
   if (!fs_ready) return "文件系统未就绪";
   File f = LittleFS.open("/log.txt", "r");
   if (!f) return "暂无记录";
-  if (f.size() > 4096) {
-    f.seek(f.size() - 4096);
+  if (f.size() > 3072) {
+    f.seek(f.size() - 3072);
   }
-  String s = f.readString();
+  String s;
+  s.reserve(f.available() + 1);  // 按实际要读的字节数预分配（而非文件总大小），避免大日志挤爆堆
+  while (f.available()) s += (char)f.read();
   f.close();
   return s;
 }

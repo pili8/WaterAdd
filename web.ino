@@ -4,7 +4,7 @@
 //  页面功能（UI 参照 lan_ctrl 设计体系：深色卡片 + 瓦片 + 应用内解锁）：
 //    ① 设备状态：加热灯（KEY22）/ 水壶在位 / 壶中存水，每 500ms 刷新
 //    ② 舵机标定：滑块 / 微调 / 数值输入 / 预设快捷键（复位·放水·深压，值从固件注入）
-//    ③ 设备控制：放水（不加热）/ 放水+加热（档位1~10，显示折算秒数）/ 停止
+//    ③ 设备控制：放水（不加热）/ 接水+加热（档位1~10，显示折算秒数）/ 停止
 //
 //  访问方式：设备上电连家里 WiFi，OLED 显示本机 IP，手机同一局域网
 //  浏览器打开该 IP；WiFi 连不上时自动开热点 WaterAdd（密码 wateradd）。
@@ -15,7 +15,7 @@
 //  一次解锁长期有效；也支持 URL 带 ?token= 直达（自动存入并从地址栏抹掉）。
 // =====================================================================
 
-// 网页模板（存于 Flash；@UP@/@DOWN@/@DOWNMAX@/@UWWWMAX@ 在请求时替换为当前标定值）
+// 网页模板（存于 Flash；0/115/160/36 在请求时替换为当前标定值）
 static const char DEBUG_PAGE[] PROGMEM = R"=====(
 <!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
@@ -107,7 +107,7 @@ input[type=number]:focus{border-color:var(--blue)}
 .fold-bd{display:none;padding-top:6px}
 .fold.open .fold-bd{display:block}
 .fold-tip{text-align:center;color:var(--txt3);font-size:.62em;margin-top:8px}
-.logs{font-family:Menlo,Consolas,monospace;font-size:.64em;color:var(--txt2);line-height:2;background:var(--bg);border-radius:6px;padding:10px 12px;max-height:160px;overflow-y:auto;border:1px solid var(--bd);white-space:pre-wrap}
+.logs{font-family:Menlo,Consolas,monospace;font-size:.64em;color:var(--txt2);line-height:2;background:var(--bg);border-radius:6px;padding:10px 12px;height:126px;max-height:126px;overflow-y:auto;border:1px solid var(--bd);white-space:pre-wrap}
 /* OLED 镜像 */
 .mirror{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:14px 16px 12px;margin-bottom:12px;box-shadow:var(--sh)}
 .mh{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
@@ -136,6 +136,15 @@ input[type=number]:focus{border-color:var(--blue)}
 .live-left{grid-column:span 2;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:7px;min-height:0}
 #oled{width:100%;display:block;margin:0 auto;border-radius:4px;background:#000;border:none}
 /* 舵机实时角度卡 */
+.soundrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px;padding-top:10px;border-top:1px solid var(--bd)}
+.soundrow .fnitem{display:flex;align-items:center;justify-content:space-between;gap:6px;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:10px 11px;min-width:0}
+.soundrow .fnico{width:17px;height:17px;flex:0 0 17px;fill:var(--txt2);color:var(--txt2);transition:fill .2s,color .2s}
+.soundrow .fnitem:has(.sw:not(.on)) .fnico{fill:var(--bd2);color:var(--bd2)}
+.soundrow .fnitem:has(.sw:not(.on)) .fnlbl{color:var(--txt3)}
+.soundrow .fnlbl{font-size:.72em;font-weight:600;line-height:1.2;min-width:0;flex:1}
+.soundrow .fnlbl small{display:block;font-size:.62em;color:var(--txt3);font-weight:400;margin-top:2px}
+.stopbtn{width:100%;margin-top:10px;min-height:40px;border-radius:9px;border:1px solid rgba(194,65,12,.3);background:var(--rs);color:var(--red);font-family:inherit;font-size:.8em;font-weight:600;cursor:pointer;transition:all .12s}
+.stopbtn:active{background:#fbd9cf;transform:translateY(1px)}
 .sv-mini{display:flex;flex-direction:column;align-items:center;justify-content:center;padding:6px 2px;gap:1px}
 .sv-mini .sv-svg{width:78px;height:78px;margin-bottom:2px}
 .sv-mini .v{font-size:.8em;font-weight:700;color:var(--blue)}
@@ -213,15 +222,25 @@ input[type=number]:focus{border-color:var(--blue)}
 <div class="st" id="g_kettle" style="--ac:var(--grn)"><svg class="ico-lined" viewBox="0 0 24 24"><g transform="translate(-1.1 -1.0) scale(1.09)"><path class="k-body" d="M4 7.4c0-.9.7-1.6 1.6-1.6h9.8c.9 0 1.6.7 1.6 1.6v7c0 3.1-2.5 5.6-5.6 5.6h-1.8C6.5 20 4 17.5 4 14.4z"/><path class="k-hd" d="M17.4 10.2h1.2c1.6 0 2.8 1.2 2.8 2.8s-1.2 2.8-2.8 2.8h-1.2"/><path class="k-lid" d="M9 4.4h4"/></g></svg><div class="v" id="v_kettle">--</div><div class="l">水壶</div></div>
 <div class="st" id="g_yzuv" style="--ac:var(--blue)"><svg viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg><div class="v" id="v_yzuv">--</div><div class="l">存水</div></div>
 </div>
+<div class="soundrow">
+<div class="fnitem">
+<svg class="fnico" viewBox="0 0 24 24"><path d="M11 5.5 6.5 9H3v6h3.5L11 18.5z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path d="M17.8 6.8a7.5 7.5 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><div class="fnlbl">语音播报</div>
+<div class="sw on" id="sw_voice" onclick="toggleMute('voice',this)"></div>
+</div>
+<div class="fnitem">
+<svg class="fnico" viewBox="0 0 24 24"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5z"/><path d="M13.7 20.5a2 2 0 0 1-3.4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg><div class="fnlbl">蜂鸣提示</div>
+<div class="sw on" id="sw_beep" onclick="toggleMute('beep',this)"></div>
+</div>
+</div>
 </div>
 <div class="card">
-<div class="ch"><span class="t">&#128167; 放水 / 烧水</span><span class="s">按键或滑块操作</span></div>
+<div class="ch"><span class="t">&#128167; 取水烧水</span><span class="s">按键或滑块操作</span></div>
 
 <!-- 快捷操作：模拟真实按键 -->
-<div class="subttl">快捷操作 <span>短按停止 / 双击放水 / 长按烧水</span></div>
+<div class="subttl">快捷操作 <span>短按停止 / 双击接水 / 长按烧水</span></div>
 <div class="keyrow">
-<button class="keybtn" id="wk1"><span class="kn">KEY1</span><span class="kd">低档</span><span class="kl">@LVLLOW@档</span></button>
-<button class="keybtn" id="wk2"><span class="kn">KEY2</span><span class="kd">高档</span><span class="kl">@LVLHIGH@档</span></button>
+<button class="keybtn" id="wk1"><span class="kn">KEY1</span><span class="kd">低档</span><span class="kl">4档</span></button>
+<button class="keybtn" id="wk2"><span class="kn">KEY2</span><span class="kd">高档</span><span class="kl">8档</span></button>
 </div>
 
 <div class="sep"></div>
@@ -229,22 +248,14 @@ input[type=number]:focus{border-color:var(--blue)}
 <div class="lvl"><span class="n"><span id="lvv">4</span></span><em>档</em><span class="i" id="lvi">&#8776; 14.4 秒</span></div>
 <input type="range" id="lv" min="1" max="10" step="1" value="4" oninput="lvd(this.value)">
 <div class="acts">
-<button class="btn bsb" onclick="cmd(0)">放水<span class="bs">压完自动停</span></button>
+<button class="btn bsb" onclick="cmd(0)">接水<span class="bs">压完自动停</span></button>
 <button class="btn" onclick="cmd(2)">只加热<span class="bs">灯亮即抬</span></button>
-<button class="btn bw" onclick="cmd(1)">烧水<span class="bs">放水+加热</span></button>
+<button class="btn bw" onclick="cmd(1)">烧水<span class="bs">接水+加热</span></button>
 </div>
+<button class="stopbtn" onclick="stp()">&#9209; 停止（立即抬起）</button>
 
 <!-- 底部功能区：静音开关 + 雷达点按 -->
-<div class="fnrow">
-<div class="fnitem">
-<div class="fnlbl">语音静音<small>关闭语音播报 &#183; 重启恢复</small></div>
-<div class="sw" id="mu_sw" onclick="this.classList.toggle('on');setMute(this.classList.contains('on')?1:0)"></div>
-</div>
-<div class="fnitem">
-<div class="fnlbl">雷达触发<small>模拟人体靠近 &#183; 显示时钟</small></div>
-<button class="fnbtn" onclick="doRadar()">&#128225; 触发</button>
-</div>
-</div>
+
 </div>
 <div class="sect" id="sect_data">
 <div class="sh2" onclick="this.parentElement.classList.toggle('open')">
@@ -259,7 +270,7 @@ input[type=number]:focus{border-color:var(--blue)}
 <div class="st"><div class="v" style="color:var(--grn);font-size:.92em" id="b_ratio">--</div><div class="l">烧水比</div></div>
 </div>
 <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
-<span style="font-size:.6em;color:var(--txt3);min-width:0">烧水比 = 烧水时间 &#247; 放水时间 &#183; 越用越准</span>
+<span style="font-size:.6em;color:var(--txt3);min-width:0">烧水比 = 烧水时间 &#247; 接水时间 &#183; 越用越准</span>
 <a href="javascript:void(0)" style="font-size:.62em;color:var(--txt3);text-decoration:underline;flex-shrink:0" onclick="clearLog()">清除记录</a>
 </div>
 <div class="logs" id="logbox">加载中...</div>
@@ -276,8 +287,8 @@ input[type=number]:focus{border-color:var(--blue)}
 <div class="row" style="flex-direction:column;align-items:stretch;gap:8px">
 <div class="lb">按键默认档位</div>
 <div class="ig">
-<div class="if2"><div class="fl">KEY1 低档（默认4）</div><input type="number" id="lvl_low" min="1" max="10" value="@LVLLOW@"></div>
-<div class="if2"><div class="fl">KEY2 高档（默认8）</div><input type="number" id="lvl_high" min="1" max="10" value="@LVLHIGH@"></div>
+<div class="if2"><div class="fl">KEY1 低档（默认4）</div><input type="number" id="lvl_low" min="1" max="10" value="4"></div>
+<div class="if2"><div class="fl">KEY2 高档（默认8）</div><input type="number" id="lvl_high" min="1" max="10" value="8"></div>
 <button class="btn bsb bs2" style="flex:0 0 60px" onclick="saveLevels()">保存</button>
 </div>
 </div>
@@ -320,8 +331,8 @@ input[type=number]:focus{border-color:var(--blue)}
 <span class="cv">&#9660;</span>
 </div>
 <div class="sb" style="padding-top:12px">
-<div class="sv" id="deg">@DOWN@&deg;</div>
-<input type="range" id="ang" min="0" max="180" step="1" value="@DOWN@" oninput="go(this.value)">
+<div class="sv" id="deg">115&deg;</div>
+<input type="range" id="ang" min="0" max="180" step="1" value="115" oninput="go(this.value)">
 <div class="adj">
 <button class="btn bs2" onclick="rel(-10)">&#8722;10</button>
 <button class="btn bs2" onclick="rel(-5)">&#8722;5</button>
@@ -331,9 +342,9 @@ input[type=number]:focus{border-color:var(--blue)}
 <button class="btn bs2" onclick="rel(10)">+10</button>
 </div>
 <div class="adj3">
-<button class="btn bs2" onclick="go(@UP@)">复位 @UP@&deg;</button>
-<button class="btn bs2" onclick="go(@DOWN@)">放水 @DOWN@&deg;</button>
-<button class="btn bs2" onclick="go(@DOWNMAX@)">深压 @DOWNMAX@&deg;</button>
+<button class="btn bs2" id="btnUp" onclick="go(CFG.up)">复位 0&deg;</button>
+<button class="btn bs2" id="btnDown" onclick="go(CFG.down)">接水 115&deg;</button>
+<button class="btn bs2" id="btnMax" onclick="go(CFG.downmax)">深压 160&deg;</button>
 </div>
 <div class="fold">
 <div class="fold-hd" onclick="this.parentElement.classList.toggle('open')">
@@ -342,12 +353,12 @@ input[type=number]:focus{border-color:var(--blue)}
 </div>
 <div class="fold-bd">
 <div class="ig">
-<div class="if2"><div class="fl">放水角度（默认115）</div><input type="number" id="sv_down" min="0" max="180" value="@DOWN@"></div>
-<div class="if2"><div class="fl">深压角度（默认160）</div><input type="number" id="sv_max" min="0" max="180" value="@DOWNMAX@"></div>
+<div class="if2"><div class="fl">接水角度（默认115）</div><input type="number" id="sv_down" min="0" max="180" value="115"></div>
+<div class="if2"><div class="fl">深压角度（默认160）</div><input type="number" id="sv_max" min="0" max="180" value="160"></div>
 <button class="btn bsb bs2" style="flex:0 0 60px" onclick="saveServo()">保存</button>
 </div>
 <div class="ig" style="margin-top:8px">
-<div class="if2"><div class="fl">总放水秒数（默认36）</div><input type="number" id="sv_maxwater" min="10" max="120" value="@UWWWMAX@"></div>
+<div class="if2"><div class="fl">总接水秒数（默认36）</div><input type="number" id="sv_maxwater" min="10" max="120" value="36"></div>
 <button class="btn bsb bs2" style="flex:0 0 60px" onclick="saveMaxWater()">保存</button>
 </div>
 <div class="fold-tip">甩角度 = 深压角 &#177;3&#176; &#183; 10档=100%=总秒数</div>
@@ -375,7 +386,23 @@ input[type=number]:focus{border-color:var(--blue)}
 </div>
 </div></div>
 <script>
-var T=localStorage.wa_t||'',cur=0,UW=@UWWWMAX@,PM=@PMODE@,CS=@CNTSTYLE@;
+var T=localStorage.wa_t||'',cur=0,UW=36,PM=0,CS=1;
+var CFG={up:0,down:115,downmax:160,maxwater:36,low:4,high:8,style:1};
+function loadCfg(){
+  api('/cfg').then(function(r){return r.json()}).then(function(j){
+    CFG=j;
+    if(btnDown) btnDown.textContent='\u653e\u6c34 '+j.down+'\u00b0';
+    if(btnMax)  btnMax.textContent='\u6df1\u538b '+j.downmax+'\u00b0';
+    if(sv_down) sv_down.value=j.down;
+    if(sv_max)  sv_max.value=j.downmax;
+    if(sv_maxwater) sv_maxwater.value=j.maxwater;
+    if(lvl_low) lvl_low.value=j.low;
+    if(lvl_high) lvl_high.value=j.high;
+    UW=j.maxwater;
+    cntUI(j.style);
+    cur=j.down; deg.textContent=j.down+'\u00b0'; ang.value=j.down;
+  }).catch(function(){});
+}
 var q=new URLSearchParams(location.search);
 if(q.get('token')){T=q.get('token');localStorage.wa_t=T;history.replaceState(null,'','/');}
 function api(p){return fetch(p+(p.indexOf('?')<0?'?':'&')+'token='+encodeURIComponent(T));}
@@ -388,14 +415,17 @@ function stp(){api('/stop').then(function(r){return r.text()}).then(function(s){
 function setcnt(v){api('/setcnt?m='+v).then(function(r){return r.text()}).then(function(s){toast(s,true);cntUI(v)}).catch(function(){toast('网络错误',false)});}
 function cntUI(v){CS=v;cs0.className='sg'+(v==0?' act':'');cs1.className='sg'+(v==1?' act':'');}
 function setNight(v){api('/night?on='+v).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
-function setMute(v){api('/mute?on='+v).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
+function toggleMute(dev,el){
+  el.classList.toggle('on');
+  var on = el.classList.contains('on') ? 1 : 0;
+  api('/mute?dev='+dev+'&muted='+(on?0:1)).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});
+}
 function nmUI(v){nm_sw.className='sw'+(v?' on':'');}
 function saveServo(){api('/setservo?down='+sv_down.value+'&max='+sv_max.value).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
 function saveMaxWater(){api('/setmaxwater?s='+sv_maxwater.value).then(function(r){return r.text()}).then(function(s){toast(s,true);UW=+sv_maxwater.value}).catch(function(){toast('网络错误',false)});}
 function saveLevels(){api('/setlevel?low='+lvl_low.value+'&high='+lvl_high.value).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});}
 function clearLog(){cfClear.style.display='flex';}
 function doClear(){api('/clearlog').then(function(r){return r.text()}).then(function(s){toast(s,true);loadBoil();loadLog()}).catch(function(){toast('网络错误',false)});}
-function schMode(m){sch_daily.className='sg'+(m==0?' act':'');sch_once.className='sg'+(m==1?' act':'');if(sch_sw.classList.contains('on'))schApply();}
 var schModeVal = 1;
 function schApply(){
   var tv=(sch_time.value||'07:00').split(':');
@@ -427,7 +457,7 @@ function loadSch(){api('/schedule').then(function(r){return r.json()}).then(func
   sch_once.className='sg'+(schModeVal==2?' act':'');
 }).catch(function(){});}
 function loadBoil(){api('/boil').then(function(r){return r.json()}).then(function(j){var ratio=(j.avg/10).toFixed(1);b_avg.textContent=ratio>0?(ratio*3.6).toFixed(1)+'分':'--';b_cnt.textContent=j.count;b_ratio.textContent=j.avg>0?ratio:'--';}).catch(function(){});}
-function loadLog(){api('/log').then(function(r){return r.text()}).then(function(s){logbox.textContent=s||'暂无记录'}).catch(function(){logbox.textContent='加载失败'});}
+function loadLog(){api('/log').then(function(r){return r.text()}).then(function(s){var _ls=(s||'').split('\n').filter(function(x){return x.trim().length});_ls.reverse();logbox.textContent=_ls.length?_ls.join('\n'):'暂无记录'}).catch(function(){logbox.textContent='加载失败'});}
 /* ===== 模拟按键：短按/双击/长按 ===== */
 function keyApi(btn, act){
   api('/key?btn='+btn+'&act='+act).then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});
@@ -461,13 +491,15 @@ function doReset(){
   }).catch(function(){toast('网络错误',false)});
 }
 function toggleTheme(){document.body.classList.toggle('dark');tBtn.textContent=document.body.classList.contains('dark')?'\ud83c\udf19':'\u2600\ufe0f';try{localStorage.setItem('wa_th',document.body.classList.contains('dark')?'d':'l')}catch(e){}}
-function login(){T=pw.value;api('/state').then(function(r){if(r.ok){localStorage.wa_t=T;gate.style.display='none';app.style.display='';tick();setInterval(tick,500);loadSch();loadBoil();loadLog();startMirror();bindSimKey(document.getElementById('wk1'),1);bindSimKey(document.getElementById('wk2'),2);}else{pw.classList.add('error');setTimeout(function(){pw.classList.remove('error')},400);pw.value='';}}).catch(function(){toast('网络错误',false)});}
+function login(){T=pw.value;api('/state').then(function(r){if(r.ok){localStorage.wa_t=T;gate.style.display='none';app.style.display='';tick();setInterval(tick,500);loadSch();loadBoil();loadLog();startMirror();bindSimKey(document.getElementById('wk1'),1);bindSimKey(document.getElementById('wk2'),2);loadCfg();}else{pw.classList.add('error');setTimeout(function(){pw.classList.remove('error')},400);pw.value='';}}).catch(function(){toast('网络错误',false)});}
 function tick(){api('/state').then(function(r){return r.json()}).then(function(j){
 g_heat.classList.toggle('on',!!j.heat);v_heat.textContent=j.heat?'加热中':'待机';
 g_kettle.classList.toggle('on',!!j.kettle);v_kettle.textContent=j.kettle?'在位':'不在';
 g_yzuv.classList.toggle('on',!!j.yzuv);v_yzuv.textContent=j.yzuv?'有水':'无水';
+if(typeof j.voice_muted!=='undefined'){var _v=document.getElementById('sw_voice');if(_v)_v.className='sw'+(j.voice_muted?'':' on');}
+if(typeof j.beep_muted!=='undefined'){var _b=document.getElementById('sw_beep');if(_b)_b.className='sw'+(j.beep_muted?'':' on');}
 if(j.servo!==undefined){
-  var a=Math.max(-180,Math.min(180,+j.servo||0));
+  var a=Math.max(0,Math.min(180,+j.servo||0));
   svDeg.textContent=a;
   var rad=(a-90)*Math.PI/180,cx=28,cy=28,len=19;
   svArm.setAttribute('x2',(cx+len*Math.cos(rad)).toFixed(1));
@@ -478,32 +510,26 @@ if(j.servo!==undefined){
 /* ===== OLED 镜像：拉取显存 → 逐像素绘制 ===== */
 var octx=oled.getContext('2d'),mTimer=null,mFail=0;
 octx.fillStyle='#000';octx.fillRect(0,0,256,128);
-function drawOLED(hex){
-  if(hex.length<2048)return;
-  // 2 倍分辨率绘制：每个 OLED 位画成 2x2 方块，CSS 再缩到实际宽度，避免放大发虚
-  var img=octx.createImageData(256,128),d=img.data;
+function drawOLED(u8){
+  if(!u8||u8.length<1024)return;
+  // 2 倍分辨率：每个 OLED 位画成 2x2 方块；用 fillRect 同步绘制，避免 putImageData 异步读回不一致
+  octx.fillStyle='#000';octx.fillRect(0,0,256,128);
+  octx.fillStyle='#fff';
   for(var y=0;y<64;y++){
-    var row=y>>3,bit=7-(y&7);
+    var page=y>>3,bit=7-(y&7),base=page*128;
     for(var x=0;x<128;x++){
-      var i=row*128+x,hv=parseInt(hex.substr(i*2,2),16);
-      var c=((hv>>bit)&1)?255:0;
-      for(var dy=0;dy<2;dy++){
-        var p=(((y*2+dy)*256)+(x*2))*4;
-        d[p]=c;d[p+1]=c;d[p+2]=c;d[p+3]=255;
-        d[p+4]=c;d[p+5]=c;d[p+6]=c;d[p+7]=255;
-      }
+      if((u8[base+x]>>bit)&1) octx.fillRect(x*2,y*2,2,2);
     }
   }
-  octx.putImageData(img,0,0);
 }
 function pollMirror(){
   if(document.hidden)return;
-  fetch('/screen?token='+encodeURIComponent(T)).then(function(r){return r.text()}).then(function(t){drawOLED(t);mFail=0;var _d=document.getElementById('m_dot');if(_d)_d.className='dot'}).catch(function(){if(++mFail>=3){var _d2=document.getElementById('m_dot');if(_d2)_d2.className='dot off'}});
+  fetch('/screen?token='+encodeURIComponent(T)).then(function(r){return r.arrayBuffer()}).then(function(ab){drawOLED(new Uint8Array(ab));mFail=0;var _d=document.getElementById('m_dot');if(_d)_d.className='dot'}).catch(function(){if(++mFail>=3){var _d2=document.getElementById('m_dot');if(_d2)_d2.className='dot off'}});
 }
 function startMirror(){if(mTimer)clearInterval(mTimer);mTimer=setInterval(pollMirror,500);pollMirror();}
 document.addEventListener('visibilitychange',function(){if(!document.hidden)pollMirror();});
 
-if(T){api('/state').then(function(r){if(r.ok){gate.style.display='none';app.style.display='';tick();setInterval(tick,500);loadSch();loadBoil();loadLog();startMirror();bindSimKey(document.getElementById('wk1'),1);bindSimKey(document.getElementById('wk2'),2);}});}
+if(T){api('/state').then(function(r){if(r.ok){gate.style.display='none';app.style.display='';tick();setInterval(tick,500);loadSch();loadBoil();loadLog();startMirror();bindSimKey(document.getElementById('wk1'),1);bindSimKey(document.getElementById('wk2'),2);loadCfg();}});}
 cntUI(CS);
 try{if(localStorage.wa_th==='d'){document.body.classList.add('dark');tBtn.textContent='\ud83c\udf19'}}catch(e){}
 document.getElementById('pw').addEventListener('keydown',function(e){if(e.key==='Enter')login();});
@@ -536,18 +562,9 @@ bool web_auth()  // token 验证：请求需带 token 参数（= config.h 的 OT
   return false;
 }
 
-void handleRoot()  // 首页：注入当前标定值和设定值
+void handleRoot()  // 首页：直接从 Flash 发送，不复制到 RAM（模板 31KB > 可用堆）
 {
-  String page = String(DEBUG_PAGE);
-  page.replace("@UP@", String(up));
-  page.replace("@DOWN@", String(down));
-  page.replace("@DOWNMAX@", String(down_max));
-  page.replace("@UWWWMAX@", String(uvww_max));
-  page.replace("@PMODE@", String(yun_pct_heat));
-  page.replace("@CNTSTYLE@", String(cnt_style));
-  page.replace("@LVLLOW@", String(uvww_didh));
-  page.replace("@LVLHIGH@", String(uvww_gcdh));
-  web_server.send(200, "text/html", page);
+  web_server.send_P(200, "text/html", DEBUG_PAGE);
 }
 
 void handleSet()  // /set?a=角度&token=：舵机转到 -180~180（部分舵机支持负角度）
@@ -558,16 +575,16 @@ void handleSet()  // /set?a=角度&token=：舵机转到 -180~180（部分舵机
     return;
   }
   int a = constrain(web_server.arg("a").toInt(), 0, 180);
-  myservo1.write(a);
+  servo_write(a);  // 统一入口，同步更新 servo_now 供网页显示
   safety_ticker.once_scheduled(60, safety_up);  // 60 秒无操作自动抬起
   web_server.send(200, "text/plain", String(a));
 }
 
-void handleCmd()  // /cmd?level=1~10&heat=0/1/2&token=：放水、放水+加热、只加热（完全走现有业务函数）
+void handleCmd()  // /cmd?level=1~10&heat=0/1/2&token=：放水、接水+加热、只加热（完全走现有业务函数）
 {
   if (!web_auth()) return;
   int level = constrain(web_server.arg("level").toInt(), 1, 10);
-  int heat = constrain(web_server.arg("heat").toInt(), 0, 2);  // 0=放水，1=放水+加热，2=只加热
+  int heat = constrain(web_server.arg("heat").toInt(), 0, 2);  // 0=放水，1=接水+加热，2=只加热
   String r;
   if (yzuv == 1 && heat != 2) {  // 与 dzji_down 内部判定一致（只加热不受存水限制）
     r = "水壶里还有水，先停止或更换";
@@ -576,7 +593,7 @@ void handleCmd()  // /cmd?level=1~10&heat=0/1/2&token=：放水、放水+加热�
   } else {
     if (work_busy()) dzji_up(2);  // 有任务在跑 → 先停止再执行新命令（防多组 ticker 冲突）
     dzji_down(level, heat);
-    r = String("已执行：") + level + (heat == 2 ? "档只加热" : (heat ? "档放水+加热" : "档放水"));
+    r = String("已执行：") + level + (heat == 2 ? "档只加热" : (heat ? "档接水+加热" : "档放水"));
   }
   web_server.send(200, "text/plain", r);
 }
@@ -593,7 +610,7 @@ void handleState()  // /state?token=：状态回显（加热灯 / 水壶 / 存�
   if (!web_auth()) return;
   int heat = (digitalRead(KEY22Pin) == LOW) ? 1 : 0;    // 加热红灯亮（低电平有效）
   int kettle = (digitalRead(KEY12Pin) == LOW) ? 1 : 0;  // 水壶在位（低电平有效）
-  String s = String("{\"heat\":") + heat + ",\"kettle\":" + kettle + ",\"yzuv\":" + (yzuv ? 1 : 0) + ",\"servo\":" + servo_now + "}";
+  String s = String("{\"heat\":") + heat + ",\"kettle\":" + kettle + ",\"yzuv\":" + (yzuv ? 1 : 0) + ",\"servo\":" + servo_now + ",\"voice_muted\":" + (voice_muted ? 1 : 0) + ",\"beep_muted\":" + (beep_muted ? 1 : 0) + "}";
   web_server.send(200, "application/json", s);
 }
 
@@ -603,7 +620,7 @@ void handleSetmode()  // /setmode?m=0|1&token=：云端百分比命令模式（E
   int m = (web_server.arg("m") == "1") ? 1 : 0;
   yun_pct_heat = m;
   eep_save(0, m);
-  web_server.send(200, "text/plain", m ? "云端百分比：放水+加热" : "云端百分比：只放水");
+  web_server.send(200, "text/plain", m ? "云端百分比：接水+加热" : "云端百分比：只接水");
 }
 
 void handleSetcnt()  // /setcnt?m=0|1&token=：倒计时样式（EEPROM 持久化，重启不丢）
@@ -639,6 +656,11 @@ void handleNight()  // /night?on=0|1&token=：夜间静音开关
     night_mode = (web_server.arg("on") == "1");
   } else {
     night_mode = !night_mode;
+  }
+  if (!night_mode) {                       // 关闭夜间静音功能：恢复被自动关掉的
+    if (voice_auto) { voice_muted = false; voice_auto = false; }
+    if (beep_auto)  { beep_muted  = false; beep_auto  = false; }
+    night_applied = false;
   }
   eep_save(2, night_mode ? 1 : 0);
   web_server.send(200, "text/plain", night_mode ? "夜间静音：已开启（23:00~07:00）" : "夜间静音：已关闭");
@@ -736,18 +758,24 @@ void handleClearLog()  // /clearlog?token=：清除所有记录，重置系数�
   web_server.send(200, "text/plain", "所有记录已清除，预估重置为默认值");
 }
 
-void handleMute()  // /mute?on=0|1&token=：手动总静音开关（运行时变量，重启复位，不存 EEPROM）
+void handleMute()  // /mute?dev=voice|beep&on=0|1：分别控制语音/蜂鸣器
 {
   if (!web_auth()) return;
-  if (web_server.hasArg("on")) {
-    mute_all = (web_server.arg("on") == "1");
-  } else {
-    mute_all = !mute_all;
-  }
-  web_server.send(200, "text/plain", mute_all ? "总静音：已开启（语音模块不播报）" : "总静音：已关闭");
+  String dev = web_server.arg("dev");
+  bool beepdev = (dev == "beep");
+  bool cur = beepdev ? beep_muted : voice_muted;
+  bool muted;
+  if (web_server.hasArg("muted")) muted = (web_server.arg("muted") == "1");
+  else muted = !cur;
+
+  if (beepdev) { beep_muted = muted; beep_auto = false; }   // 手动操作即清除"自动关闭"标记
+  else         { voice_muted = muted; voice_auto = false; }
+
+  web_server.send(200, "text/plain", muted ? (beepdev ? "蜂鸣已静音" : "语音已静音")
+                                          : (beepdev ? "蜂鸣已开启" : "语音已开启"));
 }
 
-void handleScreen()  // /screen?token=：输出 OLED 显存位图（128×64，u8g2 页格式，1024 字节）
+void handleScreen()  // /screen?token=：直接发送 OLED 显存原始字节（1024B，零拷贝零编码）
 {
   if (!web_auth()) return;
   uint8_t *buf = u8g2.getBufferPtr();
@@ -755,16 +783,13 @@ void handleScreen()  // /screen?token=：输出 OLED 显存位图（128×64，u8
     web_server.send(503, "text/plain", "no buffer");
     return;
   }
-  // 输出十六进制文本（2048 字符），静态缓冲区零堆分配，网页端解析简单
-  static char hex[2049];
-  static const char HEXD[] = "0123456789abcdef";
-  for (int i = 0; i < 1024; i++) {
-    hex[i * 2] = HEXD[buf[i] >> 4];
-    hex[i * 2 + 1] = HEXD[buf[i] & 0x0F];
-  }
-  hex[2048] = 0;
+  web_server.setContentLength(1024);
   web_server.sendHeader("Cache-Control", "no-store");
-  web_server.send(200, "text/plain", hex);
+  web_server.send(200, "application/octet-stream", "");
+  // 用 WiFiClient 直接写出，不经 sendContent 的 String 拷贝
+  WiFiClient c = web_server.client();
+  c.write(buf, 1024);
+  c.flush();
 }
 
 void handleKey()  // /key?btn=1|2&act=short|double|long&token=：模拟物理按键（完全走固件原有回调逻辑）
@@ -783,8 +808,8 @@ void handleKey()  // /key?btn=1|2&act=short|double|long&token=：模拟物理按
     beep(200);
     if (yzuv == 1) { r = "水壶里还有水"; }
     else if (digitalRead(KEY12Pin) == HIGH) { r = "没检测到水壶"; }
-    else { if (work_busy()) dzji_up(2); dzji_down(level, 0); r = String(level) + "档放水"; }
-  } else if (act == "long") {           // 长按：放水+加热
+    else { if (work_busy()) dzji_up(2); dzji_down(level, 0); r = String(level) + "档接水"; }
+  } else if (act == "long") {           // 长按：接水+加热
     beep(400);
     if (yzuv == 1) { r = "水壶里还有水"; }
     else if (digitalRead(KEY12Pin) == HIGH) { r = "没检测到水壶"; }
@@ -824,6 +849,20 @@ void handleResetDefault()  // /resetdefault?token=：所有设定恢复出厂默
   web_server.send(200, "text/plain", "已恢复出厂设置");
 }
 
+void handleCfg()  // /cfg?token=：返回当前生效参数（前端填充按钮/输入框）
+{
+  if (!web_auth()) return;
+  String s = "{\"up\":" + String(up) +
+             ",\"down\":" + String(down) +
+             ",\"downmax\":" + String(down_max) +
+             ",\"maxwater\":" + String(uvww_max) +
+             ",\"low\":" + String(uvww_didh) +
+             ",\"high\":" + String(uvww_gcdh) +
+             ",\"style\":" + String(cnt_style) +
+             ",\"pmode\":" + String(yun_pct_heat) + "}";
+  web_server.send(200, "application/json", s);
+}
+
 void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设计开机不显示 IP）
 {
   if (WiFi.status() != WL_CONNECTED) {  // 家里 WiFi 连不上时才开热点兜底（此时屏幕提示一次）
@@ -848,6 +887,7 @@ void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设�
   web_server.on("/clearlog", handleClearLog);
   web_server.on("/mute", handleMute);
   web_server.on("/screen", handleScreen);
+  web_server.on("/cfg", handleCfg);
   web_server.on("/key", handleKey);
   web_server.on("/radar", handleRadar);
   web_server.on("/resetdefault", handleResetDefault);

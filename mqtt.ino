@@ -34,7 +34,7 @@ unsigned long bemfaDownSince = 0;        // 本次掉线起始时刻（0=在线�
 unsigned long bemfaLastRefresh = 0;      // 上次强制刷新连接（12h 周期）
 unsigned long bemfaLastPubAt = 0;        // 上次发布时刻（回环屏蔽窗口）
 unsigned long bemfaLastStateAt = 0;      // 上次状态保底发布
-String bemfaLastPubMsg = "";             // 上次发布的消息（回环屏蔽比对）
+char bemfaLastPubMsg[16] = "";             // 上次发布的消息（回环屏蔽比对，固定缓冲避免堆碎片）
 int bemfaBusyLast = -1;                  // 上次忙碌状态（变化触发发布）
 int bemfaPct = 0;                        // 最近云端命令对应的百分比（回显用）
 
@@ -44,7 +44,7 @@ void bemfa_publish(const char *msg)  // 发布并记录（供回环屏蔽比对�
 {
   if (!bemfa.connected()) return;
   if (bemfa.publish(BEMFA_TOPIC, msg)) {
-    bemfaLastPubMsg = msg;
+    strlcpy(bemfaLastPubMsg, msg, sizeof(bemfaLastPubMsg));
     bemfaLastPubAt = millis();
     bemfaLastStateAt = millis();
   }
@@ -67,11 +67,12 @@ void bemfa_publish_state()  // 状态回显：工作中=百分比或 on，停止
 void bemfa_callback(char *topic, byte *payload, unsigned int length)  // 收到云端命令
 {
   String msg;
+  msg.reserve(length + 1);  // 预分配，避免逐字节 realloc 造成堆碎片
   for (unsigned int i = 0; i < length; i++) msg += (char)payload[i];
   msg.trim();
   if (msg.length() == 0) return;
   // ⑤ 回环屏蔽：自己刚发布的状态回显（5 秒窗口，顺带挡住重复命令连点）
-  if (msg == bemfaLastPubMsg && millis() - bemfaLastPubAt < 5000UL) return;
+  if (msg == bemfaLastPubMsg && millis() - bemfaLastPubAt < 5000UL) return;  // String 与 char[] 比较为内容比较
 
   if (msg == "off") {
     bemfaPct = 0;

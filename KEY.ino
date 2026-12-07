@@ -69,7 +69,7 @@ void attachDoubleClickKEY1() {  //双击
 }
 
 
-void attachLongPressStartKEY1() {  //长按开始：触发一次低档放水+加热
+void attachLongPressStartKEY1() {  //长按开始：触发一次低档接水+加热
   beep(400);
   dzji_down(uvww_didh, 1);  //低档放水，加热
 }
@@ -93,7 +93,7 @@ void attachDoubleClickKEY2() {  //双击
   dzji_down(uvww_gcdh, 0);  //高档放水，不加热
 }
 
-void attachLongPressStartKEY2() {  //长按开始：触发一次高档放水+加热
+void attachLongPressStartKEY2() {  //长按开始：触发一次高档接水+加热
   beep(400);
   dzji_down(uvww_gcdh, 1);
 }
@@ -194,7 +194,7 @@ void draw_cnt_frame(int remain)  // 倒计时帧：同屏=操作名+百分比+�
   u8g2.sendBuffer();
 }
 
-void cnt_start(int level, int total, bool show_pct)  // 开始放水倒计时
+void cnt_start(int level, int total, bool show_pct)  // 开始接水倒计时
 {
   cnt_level = level;
   cnt_total = total;
@@ -267,12 +267,7 @@ void OLED(int OLED_do, int ms)  // 显示模式，停留时长xx毫秒，0表示
 
 void TX_yuyb(int yuyb) {  // 串口发送，语音播报（受总静音和夜间静音控制，蜂鸣器不受影响）
   // 总静音：手动开关，优先级最高
-  if (mute_all) return;
-  // 夜间静音：23:00~07:00 语音模块不播报
-  if (night_mode && ntp_is_valid()) {
-    int h = ntp_hour();
-    if (h >= 23 || h < 7) return;
-  }
+  if (voice_muted) return;  // 语音模块静音（手动开关或夜间自动关闭）
   // TX_yuyb(1); //1已停止，2开始加热，3完成烧水，4无需加水，5放入水壶，6加热失败
   if (yuyb_on == 1)  // 开启语音播报
   {
@@ -382,7 +377,7 @@ void RX_su() {  // 串口语音接收（逐字节对齐帧头：丢字节后可�
           dzji_down(9, 1);
           break;
 
-        case 0x31:          // 开始放水|开始自动放水|放水|冷水
+        case 0x31:          // 开始接水|开始自动放水|放水|冷水
           dzji_down(uvww_gcdh + 1, 0);  // 水位1~10，是否加热01
           break;
 

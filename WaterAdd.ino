@@ -48,21 +48,25 @@ int pos = down;      // 舵机临时转动角度
 int servo_now = 0;   // 舵机当前角度（供网页显示；Servo.read() 在 ESP8266 上不可靠，用变量跟踪）
 int dzji_retry = 0;  // 舵机按压阶段：0=渐进，1=甩1档，2=甩2档，3=失败
 int dzji_heat_only = 0;  // 只加热模式：压到加热灯亮后直接抬起（不放水）
-int yun_pct_heat = 0;   // 云端百分比命令模式：0=只放水，1=放水+加热（网页可设，EEPROM 持久化）
+int yun_pct_heat = 0;   // 云端百分比命令模式：0=只接水，1=接水+加热（网页可设，EEPROM 持久化）
 int cnt_style = 0;      // 放水倒计时样式：0=同屏（操作+百分比+倒数并存），1=分开（先百分比再倒数）
 int cnt_mode = 0;       // 倒计时表头模式：0=放水，1=烧水（网页可设样式，模式由操作类型决定）
 int cnt_level = 0;      // 本次放水档位（倒计时表头显示用）
 int cnt_total = 0;      // 本次放水总秒数（倒计时起点）
 int tixk_cnt = 0;       // 提醒响铃计数（独立于计时显示，避免共用串台）
 bool night_mode = false;    // 夜间静音：23:00~07:00 语音模块不播报（EEPROM 持久化）
-bool mute_all = false;      // 手动总静音：随时开关，控制语音模块（运行时变量，重启复位，不存 EEPROM）
+bool voice_muted = false;   // 语音模块静音（运行时，重启复位）
+bool beep_muted  = false;   // 蜂鸣器静音（运行时，重启复位）
+bool voice_auto  = false;   // 语音被夜间自动关闭（用于早上精确恢复）
+bool beep_auto   = false;   // 蜂鸣器被夜间自动关闭
+bool night_applied = false; // 本次会话是否已应用夜间静音
 int schedule_hour = -1;     // 定时烧水小时（-1=关闭）
 int schedule_min = 0;       // 定时烧水分钟
 int schedule_last_day = -1; // 防重复触发：记录上次触发的日期
 bool schedule_once = false; // 定时模式：true=仅一次（触发后自动关闭）
 
 // 当前操作追踪（完整事件记录：只在操作结束时写入一条汇总）
-String cur_op = "";             // "放水" / "放水+加热" / "只加热"
+String cur_op = "";             // "放水" / "接水+加热" / "只加热"
 int cur_op_level = 0;           // 档位
 unsigned long cur_op_start = 0; // 开始时间 millis()
 String cur_op_note = "";        // 附加说明（"（定时）"等）
@@ -79,7 +83,7 @@ int uvww_didh = 4;                                // 水位低档 ，百分比�
 int uvww_gcdh = 8;                                // 水位高档 ，百分比，最大10档
 int uvww_s = (uvww_didh * uvww_max + 5) / 10;  // 将水位档位映射到实际时间（四舍五入，避免截断）
 
-// 加热检测成功后的统一入口：设标志 → 播报 → 分流（只加热抬起 / 放水+加热继续）
+// 加热检测成功后的统一入口：设标志 → 播报 → 分流（只加热抬起 / 接水+加热继续）
 void dzji_heat_success() {
   if (dzji_stopped) return;  // 用户已停止：忽略迟到的加热检测回调
   dzji_heating_ok = true;
@@ -112,7 +116,7 @@ bool work_busy()  // 是否有任务在跑（按压/甩/计时/倒计时显示/�
 void servo_write(int angle)  // 舵机统一写入入口：记录当前角度供网页显示
 {
   servo_now = angle;
-  servo_write(angle);
+  myservo1.write(angle);
 }
 
 void log_complete(String result)  // 操作结束时写入一条完整记录
@@ -125,10 +129,10 @@ void log_complete(String result)  // 操作结束时写入一条完整记录
   cur_op_note = "";
 }
 
-void dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=放水+加热，2=只加热
+void dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=接水+加热，2=只加热
 {
   dzji_stopped = false;  // 新操作开始，清除停止标志
-  cur_op = (jxre == 0 ? "放水" : (jxre == 1 ? "放水+加热" : "只加热"));
+  cur_op = (jxre == 0 ? "接水" : (jxre == 1 ? "接水+加热" : "只加热"));
   cur_op_level = uvww;
   cur_op_start = millis();
   if (yzuv == 1 && jxre != 2) {  // 壶里还有水（只加热模式跳过：加热无溢水风险）
@@ -339,7 +343,27 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
   }
 }
 
+void night_check()  // 夜间静音：动作式，23:00 关一次、07:00 恢复一次
+{
+  if (!night_mode || !ntp_is_valid()) return;
+  int h = ntp_hour();
+  bool in_night = (h >= 23 || h < 7);
+
+  if (in_night && !night_applied) {           // 进入夜间（含夜间重启后的首圈）
+    if (!voice_muted) { voice_muted = true; voice_auto = true; }
+    if (!beep_muted)  { beep_muted  = true; beep_auto  = true; }
+    night_applied = true;
+    log_event("夜间静音：自动关闭语音与蜂鸣");
+  } else if (!in_night && night_applied) {     // 离开夜间
+    if (voice_auto) { voice_muted = false; voice_auto = false; }
+    if (beep_auto)  { beep_muted  = false; beep_auto  = false; }
+    night_applied = false;
+    log_event("夜间静音：自动恢复");
+  }
+}
+
 void beep(int ms) {
+  if (beep_muted) return;  // 蜂鸣器静音
   // 蜂鸣器只是按键提示音，不受静音控制
   beep_ticker.detach();            // 停止
   digitalWrite(beepPin, beepING);  // 声音开
@@ -393,6 +417,8 @@ void setup() {
   u8g2.println(8);  // 显示
   u8g2.sendBuffer();
 
+  log_init();  // LittleFS 初始化 + 读取烧水历史（必须在首次 log_event 之前）
+
   // OTA设置并启动
   WiFi.begin(ssid, password);
   unsigned long wifi_start = millis();
@@ -425,7 +451,7 @@ void setup() {
   servo_write(up);  // 舵机复位
 
   EEPROM.begin(16);
-  yun_pct_heat = (EEPROM.read(0) == 1) ? 1 : 0;  // 云端百分比命令模式（0=只放水，1=放水+加热）
+  yun_pct_heat = (EEPROM.read(0) == 1) ? 1 : 0;  // 云端百分比命令模式（0=只接水，1=接水+加热）
   cnt_style = (EEPROM.read(1) == 0) ? 0 : 1;     // 倒计时样式（0=同屏，1=分开；默认分开）
   night_mode = (EEPROM.read(2) == 1);             // 夜间静音
   schedule_hour = (int8_t)EEPROM.read(3);         // 定时烧水小时（-1=关闭）
@@ -451,7 +477,6 @@ void setup() {
   int eep_maxwater = EEPROM.read(10);
   if (eep_maxwater >= 10 && eep_maxwater <= 120) uvww_max = eep_maxwater;
 
-  log_init();    // LittleFS 初始化 + 读取烧水历史
   ntp_setup();   // NTP 时间同步（异步，不阻塞启动）
 
   web_setup();   // 启动网页控制服务
@@ -468,6 +493,7 @@ void loop() {
   web_loop();    // 处理网页请求
   mqtt_loop();   // 巴法云 MQTT 维护（重连/心跳/状态回显）
   ntp_loop();    // NTP 时间同步维护（15 分钟校准）
+  night_check();  // 夜间静音：动作式检查（开销可忽略）
 
   // 定时烧水检查（每圈检查，只在精确匹配时触发一次）
   if (schedule_hour >= 0 && ntp_is_valid() && !work_busy() && yzuv == 0) {
@@ -480,7 +506,7 @@ void loop() {
           schedule_hour = -1;  // 仅一次：触发后自动关闭
           eep_save(3, 255);
         }
-        dzji_down(8, 1);  // 高档放水+加热
+        dzji_down(8, 1);  // 高档接水+加热
       }
     }
   }
