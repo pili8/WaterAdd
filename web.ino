@@ -481,9 +481,6 @@ function bindSimKey(el, btn){
   el.addEventListener('mouseleave',cancel);
   el.addEventListener('touchcancel',cancel);
 }
-function doRadar(){
-  api('/radar').then(function(r){return r.text()}).then(function(s){toast(s,true)}).catch(function(){toast('网络错误',false)});
-}
 function doReset(){
   api('/resetdefault').then(function(r){return r.text()}).then(function(s){
     toast(s,true);
@@ -820,14 +817,6 @@ void handleKey()  // /key?btn=1|2&act=short|double|long&token=：模拟物理按
   web_server.send(200, "text/plain", r);
 }
 
-void handleRadar()  // /radar?token=：模拟雷达人体感应（走 showClock 的三层防闪逻辑）
-{
-  if (!web_auth()) return;
-  if (work_busy()) { web_server.send(200, "text/plain", "操作中，忽略"); return; }
-  showClock(true);
-  web_server.send(200, "text/plain", "雷达已触发");
-}
-
 void handleResetDefault()  // /resetdefault?token=：所有设定恢复出厂默认（不含日志）
 {
   if (!web_auth()) return;
@@ -889,7 +878,6 @@ void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设�
   web_server.on("/screen", handleScreen);
   web_server.on("/cfg", handleCfg);
   web_server.on("/key", handleKey);
-  web_server.on("/radar", handleRadar);
   web_server.on("/resetdefault", handleResetDefault);
   web_server.begin();
 }
