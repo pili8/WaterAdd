@@ -27,6 +27,7 @@ python tools/ota_flash.py --scan       # 找设备（默认 IP 192.168.8.143）
 - 编译输出里新增的 warning 要查清；已有 4 条老警告是无害的（见 docs/flashing.md）。
 - EEPROM 地址 0–10 已分配（docs/principles.md），新增参数先查表。
 - 网页端**没有**雷达按钮（ac41a5e 有意删除，硬件雷达 KEY13 保留）；米家侧不做新功能。
+- **版本号**：`FW_VERSION`（WaterAdd.ino 顶部）是唯一来源，网页角标和 `/state.ver` 都从它取。**每次改代码必须**：修订号 +1 → README「版本」加记录 → 提交 → `git tag vX.Y.Z`（与 GitHub 一致）；预览 `build/ui-preview-v2.html` 的角标手动改成同一个号。`ota_flash.py --flash` 烧完会比对设备版本与源码版本。
 
 ## 安全语义（v4.8.0 起，改动前务必理解）
 - 壶中水三级状态 `yzuv`：0 无水 / 1 可能有水（放水 ≥10 秒后中途停止；首次操作只提示，10 秒内再次操作或网页确认才执行）/ 2 确定有水（拦截接水、烧水，只加热允许）。只有拿出水壶清零。
@@ -38,7 +39,7 @@ python tools/ota_flash.py --scan       # 找设备（默认 IP 192.168.8.143）
 ## 网页
 - 固件页面在 `web.ino` 的 `DEBUG_PAGE`（PROGMEM 原始字符串，定界符 `R"=====(` / `)=====";`）。
 - 设计预览：`build/ui-preview-v2.html`（含设备模拟器，可直接用浏览器打开看效果）。改页面时两边同步。
-- `/state` 字段：heat kettle yzuv servo voice_muted beep_muted phase op lv remain over fault fseq heap boiled。
+- `/state` 字段：heat kettle yzuv servo voice_muted beep_muted phase op lv remain over fault fseq heap boiled ver。
 - 页面脚本可用 Node 做冒烟测试（从 web.ino 抽 `<script>`，用假 fetch/DOM 跑），改完一定要跑。
 
 ## 工具

@@ -116,6 +116,9 @@ def verify(ip, pw):
                 import json
                 st = json.loads(urllib.request.urlopen(f'http://{ip}/state?token={pw}', timeout=5).read().decode('utf-8'))
                 print(f'   /state: heap={st.get("heap")} B, yzuv={st.get("yzuv")}, phase={st.get("phase")!r}, fault={st.get("fault")}')
+                m = re.search(r'#define\s+FW_VERSION\s+"([^"]+)"', open(os.path.join(ROOT, 'WaterAdd.ino'), encoding='utf-8', errors='ignore').read())
+                src_ver = m.group(1) if m else '?'
+                print(f'   版本：设备 {st.get("ver")} / 源码 {src_ver}  ' + ('✓ 一致' if st.get("ver") == src_ver else '✗ 不一致（烧的不是当前源码编译的？）'))
             except Exception as e:
                 print('   /state 读取失败：', e)
             return ok

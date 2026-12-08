@@ -35,7 +35,8 @@ body.bar{padding-top:64px}  /* 吸顶条出现时把页面往下推，不遮住�
 .tb-in .cd{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.05em;white-space:nowrap}
 .tb-in .sp{background:var(--red);color:#fff;border:none;border-radius:8px;min-height:34px;padding:0 14px;font-family:inherit;font-weight:700;font-size:.86em;cursor:pointer}
 .hd{padding:18px 4px 12px;display:flex;align-items:center;justify-content:space-between}
-.hd .t{font-size:1.2em;font-weight:700}
+.hd .t{font-size:1.2em;font-weight:700;display:flex;align-items:center}
+.ver{font-size:.6em;font-weight:600;color:var(--txt3);background:var(--cm);border-radius:6px;padding:2px 7px;margin-left:8px;letter-spacing:.02em;line-height:1.4}  /* 版本角标：低调灰色 */
 .hd-r{display:flex;align-items:center;gap:12px}
 .hd .live{display:flex;align-items:center;gap:5px;font-size:.8em;color:var(--txt2)}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--grn)}
@@ -194,7 +195,7 @@ input[type=number]:focus{border-color:var(--blue)}
 
 <div id="app" style="display:none">
 <div class="hd">
-<div class="t">Water Add</div>
+<div class="t">Water Add<small class="ver">v)=====" FW_VERSION R"=====(</small></div>
 <div class="hd-r"><div class="live" id="live"><div class="dot"></div><span id="liveTxt">在线</span></div><button class="tb" onclick="toggleTheme()" id="tBtn" aria-label="切换日间/夜间"><svg id="icoSun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg id="icoMoon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button></div>
 </div>
 
@@ -493,12 +494,12 @@ void handleState()  // /state?token=：状态回显，网页每 500ms 轮询（�
     phase = "boil"; uint16_t avg = log_boil_estimate(uvww_s);
     if (avg > 0 && jishi < avg) remain = avg - jishi; else { remain = jishi; over = (avg > 0); }
   }
-  char buf[256];
+  char buf[288];
   snprintf(buf, sizeof(buf),
            "{\"heat\":%d,\"kettle\":%d,\"yzuv\":%d,\"servo\":%d,\"voice_muted\":%d,\"beep_muted\":%d,"
-           "\"phase\":\"%s\",\"op\":\"%s\",\"lv\":%d,\"remain\":%d,\"over\":%d,\"fault\":%d,\"fseq\":%d,\"heap\":%d,\"boiled\":%d}",
+           "\"phase\":\"%s\",\"op\":\"%s\",\"lv\":%d,\"remain\":%d,\"over\":%d,\"fault\":%d,\"fseq\":%d,\"heap\":%d,\"boiled\":%d,\"ver\":\"%s\"}",
            heat, kettle, yzuv, servo_now, voice_muted ? 1 : 0, beep_muted ? 1 : 0,
-           phase, cur_op.c_str(), cur_op_level, remain, over, fault, fault_seq, (int)ESP.getFreeHeap(), boiled ? 1 : 0);
+           phase, cur_op.c_str(), cur_op_level, remain, over, fault, fault_seq, (int)ESP.getFreeHeap(), boiled ? 1 : 0, FW_VERSION);
   web_server.send(200, "application/json", buf);
 }
 
