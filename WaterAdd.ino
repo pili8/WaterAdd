@@ -83,6 +83,8 @@ int fault_seq = 0;           // 故障提醒序号：每次紧急蜂鸣 +1，网
 unsigned long fault_alarm_at = 0;  // 上次紧急蜂鸣时刻（每 5 分钟重复）
 unsigned long servo_down_since = 0;  // 舵机离开 0° 的时刻（loop 第二道保险用）
 bool lwda = 0;     //是否允许雷达开始工作
+bool ota_ready = false;  // OTA 服务是否已启动（开机 45 秒内没连上 WiFi 时，在 loop 里连上后补启动）
+bool boiled = false;     // 壶里的水是否烧开过（时钟提示"水已烧好"/"壶中有水"）
 
 int uvww_max = 36;    // 水位最大值（10档=100%的总放水秒数，EEPROM 地址10，默认36）
 int uvww_didh = 4;                                // 水位低档 ，百分比，最大10档
@@ -168,6 +170,7 @@ int dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=接水+加热�
   }
 
   if (digitalRead(KEY12Pin) == LOW) {          // 检测水壶
+    if (jxre != 2) boiled = false;             // 新加的是冷水
     uvww_s = (uvww * uvww_max + 5) / 10;       // 根据档位换算秒数（四舍五入）
     if (jxre >= 1) {
       dzji_heat_only = (jxre == 2);             // 只加热：压到加热灯亮后直接抬起
@@ -311,6 +314,7 @@ void dzji_up(int stop)  // 舵机抬起复位：0 完成，1 加热失败，2 �
   // 壶中水状态：0 无水 / 1 可能有水 / 2 确定有水。只有拿出水壶才清零；停止时按实际放水时间判定
   if (stop == 4) {
     yzuv = 0;
+    boiled = false;
   } else if (was_heat_only) {
     // 只加热：不改变水状态
   } else if (stop == 0 || in_boil) {
@@ -392,6 +396,7 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
   if (digitalRead(KEY22Pin) == HIGH) {
     // 检测到高电平，完成烧水
     yzuv = 2;  // 水烧好了：确定有水
+    boiled = true;
     log_boil_complete(jishi, uvww_s);
     log_complete("烧水完成，烧水" + String(jishi) + "秒（系数" + String(log_boil_avg() / 10.0, 1) + "）");
     jishi = 0;
@@ -522,6 +527,7 @@ void setup() {
     ArduinoOTA.setHostname("Water Add");
     ArduinoOTA.setPassword(OTA_PASSWORD);
     ArduinoOTA.begin();
+    ota_ready = true;
     log_event("WiFi已连接 " + String(ssid));
   }
 
@@ -571,6 +577,13 @@ void loop() {
   KEY12.tick();
   KEY13.tick();
   RX_su();              //串口接受
+  if (!ota_ready && WiFi.status() == WL_CONNECTED) {  // 开机 45 秒内没连上 WiFi 的补启动：连上后再开 OTA，否则永远只能 USB 烧录
+    ArduinoOTA.setHostname("Water Add");
+    ArduinoOTA.setPassword(OTA_PASSWORD);
+    ArduinoOTA.begin();
+    ota_ready = true;
+    log_event("WiFi 已连上，OTA 服务补启动");
+  }
   ArduinoOTA.handle();  // OTA升级
   web_loop();    // 处理网页请求
   mqtt_loop();   // 巴法云 MQTT 维护（重连/心跳/状态回显）

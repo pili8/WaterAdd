@@ -71,6 +71,7 @@ void bemfa_publish_state()  // 状态回显：工作中=百分比或 on，停止
 
 void bemfa_callback(char *topic, byte *payload, unsigned int length)  // 收到云端命令
 {
+  (void)topic;  // 单主题订阅，不需要 topic
   String msg;
   msg.reserve(length + 1);  // 预分配，避免逐字节 realloc 造成堆碎片
   for (unsigned int i = 0; i < length; i++) msg += (char)payload[i];

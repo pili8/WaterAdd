@@ -21,9 +21,9 @@ void showClock(bool from_radar) {
   if (!clock_on_screen) {
     // 屏幕没亮 → 画时钟
     u8g2.clearBuffer();
-    if (yzuv == 2) {   // 确定有水
+    if (yzuv == 2) {   // 确定有水：烧开过显示"水已烧好"，冷水显示"壶中有水"
       u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
-      u8g2.drawUTF8(24, 14, "水已烧好");
+      u8g2.drawUTF8(24, 14, boiled ? "水已烧好" : "壶中有水");
     }
     u8g2.setFont(u8g2_font_logisoso32_tn);
     String ts = ntp_time_str();

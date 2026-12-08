@@ -357,7 +357,7 @@ function tick(){api('/state').then(function(r){return r.json()}).then(function(j
   stFail=0;live.classList.remove('off');liveTxt.textContent='在线';
   g_heat.classList.toggle('on',!!j.heat);v_heat.textContent=j.heat?'加热中':'待机';
   g_kettle.classList.toggle('on',!!j.kettle);v_kettle.textContent=j.kettle?'在位':'不在';
-  g_yzuv.classList.toggle('on',j.yzuv>0);g_yzuv.style.setProperty('--ac',j.yzuv==2?'var(--blue)':'var(--warn)');v_yzuv.textContent=j.yzuv==2?'有水':(j.yzuv==1?'可能有水':'无水');
+  g_yzuv.classList.toggle('on',j.yzuv>0);g_yzuv.style.setProperty('--ac',j.yzuv==2?'var(--blue)':'var(--warn)');v_yzuv.textContent=j.yzuv==2?(j.boiled?'已烧开':'有水'):(j.yzuv==1?'可能有水':'无水');
   if(typeof j.voice_muted!=='undefined')sw_voice.className='sbtn'+(j.voice_muted?'':' on');
   if(typeof j.beep_muted!=='undefined')sw_beep.className='sbtn'+(j.beep_muted?'':' on');
   if(j.servo!==undefined){var a=Math.max(0,Math.min(180,+j.servo||0));svDeg.textContent=a;var rad=(a-90)*Math.PI/180;svArm.setAttribute('x2',(28+19*Math.cos(rad)).toFixed(1));svArm.setAttribute('y2',(28+19*Math.sin(rad)).toFixed(1));}
@@ -483,9 +483,9 @@ void handleState()  // /state?token=：状态回显，网页每 500ms 轮询（�
   char buf[256];
   snprintf(buf, sizeof(buf),
            "{\"heat\":%d,\"kettle\":%d,\"yzuv\":%d,\"servo\":%d,\"voice_muted\":%d,\"beep_muted\":%d,"
-           "\"phase\":\"%s\",\"op\":\"%s\",\"lv\":%d,\"remain\":%d,\"over\":%d,\"fault\":%d,\"fseq\":%d,\"heap\":%d}",
+           "\"phase\":\"%s\",\"op\":\"%s\",\"lv\":%d,\"remain\":%d,\"over\":%d,\"fault\":%d,\"fseq\":%d,\"heap\":%d,\"boiled\":%d}",
            heat, kettle, yzuv, servo_now, voice_muted ? 1 : 0, beep_muted ? 1 : 0,
-           phase, cur_op.c_str(), cur_op_level, remain, over, fault, fault_seq, (int)ESP.getFreeHeap());
+           phase, cur_op.c_str(), cur_op_level, remain, over, fault, fault_seq, (int)ESP.getFreeHeap(), boiled ? 1 : 0);
   web_server.send(200, "application/json", buf);
 }
 
