@@ -201,11 +201,7 @@ input[type=number]:focus{border-color:var(--blue)}
 
 <!-- 实时状态：OLED 为设备显存镜像（/screen 每 500ms），待机时设备灭屏，这里同样是黑的 -->
 <div class="card">
-<div class="ch"><span class="t">📺 实时状态</span>
-<span class="snds">
-<button class="sbtn on" id="sw_voice" title="语音播报：点按切换静音" onclick="toggleMute('voice',this)"><svg viewBox="0 0 24 24"><path d="M11 5.5 6.5 9H3v6h3.5L11 18.5z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M17.8 6.8a7.5 7.5 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line class="slash" x1="4" y1="4" x2="20" y2="20"/></svg></button>
-<button class="sbtn on" id="sw_beep" title="蜂鸣提示：点按切换静音" onclick="toggleMute('beep',this)"><svg viewBox="0 0 24 24"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5z"/><path d="M13.7 20.5a2 2 0 0 1-3.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line class="slash" x1="4" y1="4" x2="20" y2="20"/></svg></button>
-</span></div>
+<div class="ch"><span class="t">📺 实时状态</span></div>
 <div class="live-grid">
 <div class="live-left"><canvas id="oled" width="256" height="128"></canvas></div>
 <div class="st sv-mini">
@@ -222,7 +218,10 @@ input[type=number]:focus{border-color:var(--blue)}
 
 <!-- 取水烧水 -->
 <div class="card">
-<div class="ch"><span class="t">💧 取水烧水</span><span class="hint">按键或滑块操作</span></div>
+<div class="ch"><span class="t">💧 取水烧水</span><span class="snds">
+<button class="sbtn on" id="sw_voice" title="语音播报：点按切换静音" onclick="toggleMute('voice',this)"><svg viewBox="0 0 24 24"><path d="M11 5.5 6.5 9H3v6h3.5L11 18.5z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M17.8 6.8a7.5 7.5 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line class="slash" x1="4" y1="4" x2="20" y2="20"/></svg></button>
+<button class="sbtn on" id="sw_beep" title="蜂鸣提示：点按切换静音" onclick="toggleMute('beep',this)"><svg viewBox="0 0 24 24"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5z"/><path d="M13.7 20.5a2 2 0 0 1-3.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line class="slash" x1="4" y1="4" x2="20" y2="20"/></svg></button>
+</span></div>
 <div class="subttl">快捷操作<span>短按停止或亮屏 / 双击接水 / 长按烧水</span></div>
 <div class="keyrow">
 <button class="keybtn" id="wk1"><span class="kn">KEY1</span><span class="kd">低档</span><span class="kl" id="kl1">4档</span></button>
