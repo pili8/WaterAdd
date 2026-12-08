@@ -52,14 +52,12 @@ body.dark #icoMoon{display:block}
 .ch{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:0 0 10px;margin-bottom:12px;border-bottom:1px solid var(--bd)}
 .ch .t{font-size:1em;font-weight:700;display:flex;align-items:center;gap:6px}
 .snds{display:flex;align-items:center;gap:6px;flex:0 0 auto}
-.sbtn{display:flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 9px;border-radius:14px;border:1px solid var(--bd);background:transparent;cursor:pointer;font-family:inherit;color:var(--txt3);transition:all .16s}
-.sbtn svg{width:14px;height:14px;flex:0 0 14px;fill:currentColor;stroke:currentColor}
+/* 语音/蜂鸣：纯图标小方键（无文字）。开 = 淡蓝底蓝图标；关（静音）= 灰底灰图标 + 斜杠 */
+.sbtn{display:flex;align-items:center;justify-content:center;width:32px;height:28px;padding:0;border-radius:9px;border:1px solid transparent;background:var(--bs);cursor:pointer;font-family:inherit;color:var(--blue);transition:all .16s}
+.sbtn svg{width:15px;height:15px;flex:0 0 15px;fill:currentColor;stroke:currentColor}
 .sbtn svg .slash{display:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
-.sbtn em{font-style:normal;font-size:.75em;font-weight:600;line-height:1}
-.sbtn:active{transform:scale(.96)}
-/* 语音/蜂鸣胶囊：开（默认开机态）低调——透明底、细边、灰字；关（静音）反色实心 + 斜杠，一眼可见 */
-.sbtn.on{background:transparent;border-color:var(--bd);color:var(--txt3)}
-.sbtn:not(.on){background:var(--txt);color:var(--bg);border-color:var(--txt)}
+.sbtn:active{transform:scale(.92)}
+.sbtn:not(.on){background:var(--cm);border-color:var(--bd);color:var(--txt3)}
 .sbtn:not(.on) svg .slash{display:block}
 .live-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .live-left{grid-column:span 2;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:5px;min-height:0}
@@ -205,8 +203,8 @@ input[type=number]:focus{border-color:var(--blue)}
 <div class="card">
 <div class="ch"><span class="t">📺 实时状态</span>
 <span class="snds">
-<button class="sbtn on" id="sw_voice" onclick="toggleMute('voice',this)"><svg viewBox="0 0 24 24"><path d="M11 5.5 6.5 9H3v6h3.5L11 18.5z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M17.8 6.8a7.5 7.5 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line class="slash" x1="4" y1="4" x2="20" y2="20"/></svg><em>语音</em></button>
-<button class="sbtn on" id="sw_beep" onclick="toggleMute('beep',this)"><svg viewBox="0 0 24 24"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5z"/><path d="M13.7 20.5a2 2 0 0 1-3.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line class="slash" x1="4" y1="4" x2="20" y2="20"/></svg><em>蜂鸣</em></button>
+<button class="sbtn on" id="sw_voice" title="语音播报：点按切换静音" onclick="toggleMute('voice',this)"><svg viewBox="0 0 24 24"><path d="M11 5.5 6.5 9H3v6h3.5L11 18.5z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M17.8 6.8a7.5 7.5 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line class="slash" x1="4" y1="4" x2="20" y2="20"/></svg></button>
+<button class="sbtn on" id="sw_beep" title="蜂鸣提示：点按切换静音" onclick="toggleMute('beep',this)"><svg viewBox="0 0 24 24"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5z"/><path d="M13.7 20.5a2 2 0 0 1-3.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line class="slash" x1="4" y1="4" x2="20" y2="20"/></svg></button>
 </span></div>
 <div class="live-grid">
 <div class="live-left"><canvas id="oled" width="256" height="128"></canvas></div>
