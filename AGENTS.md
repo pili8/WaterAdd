@@ -1,0 +1,44 @@
+# Water Add —— 给 AI 助手的项目入口
+
+ESP8266（D1 mini / ESP-12E）控制的饮水机：舵机按压水龙头/水壶开关，OLED 显示，语音播报，网页与巴法云控制。
+工作目录：`D:\AI\AiPC\ESP\WaterAdd`。回复用中文。
+
+## 先读这三份
+- `docs/flashing.md` —— 编译与烧录（含本机网络坑、OTA 原理）
+- `docs/principles.md` —— 安全原则、EEPROM 地址表、静音体系、Ticker 规范
+- `docs/architecture.md` —— 模块与定时器架构
+
+## 编译 / 烧录（一条命令）
+```
+python tools/ota_flash.py --build        # 编译 + OTA 上传 + 等重启 + 验证
+python tools/ota_flash.py --scan         # 找设备（默认 IP 192.168.8.143）
+```
+- 只用 `arduino-cli`（路径见 docs/flashing.md）编译到 `build/cli/`；**不要**用 `build/debug/`（Arduino IDE 的过期产物）。
+- OTA 握手走 UDP 8266，设备反向连电脑；**TCP 8266 不监听是正常的**，别用它判断 OTA 是否可用。
+- 密码只从 `config.h` 读，不打印、不进命令行。
+- 本机 Tailscale 抢了 192.168.8.0/24 路由，所有探测必须绑定 192.168.8.20（脚本已处理）。
+
+## 改代码的红线
+- 网页模板留在 PROGMEM + `send_P`；不要用 String 拼整页（曾导致堆溢出、设备失联）。
+- `servo_write()` 不得递归；舵机抬起优先于一切；延时回调先查 `dzji_stopped`。
+- 编译后看：Flash < 1044 KB、RAM 常驻 ~43%、IRAM 31,549/32,768（96%，不能再涨）。
+- 编译输出里新增的 warning 要查清；已有 4 条老警告是无害的（见 docs/flashing.md）。
+- EEPROM 地址 0–10 已分配（docs/principles.md），新增参数先查表。
+- 网页端**没有**雷达按钮（ac41a5e 有意删除，硬件雷达 KEY13 保留）；米家侧不做新功能。
+
+## 安全语义（v4.8.0 起，改动前务必理解）
+- 壶中水三级状态 `yzuv`：0 无水 / 1 可能有水（放水 ≥10 秒后中途停止；首次操作只提示，10 秒内再次操作或网页确认才执行）/ 2 确定有水（拦截接水、烧水，只加热允许）。只有拿出水壶清零。
+- 所有启动入口必须走 `request_op()`（`dzji_down()` 不直接调用）。
+- 舵机绝对上限 = `uvww_max + 10` 秒（`servo_cap_s()`），含手动调试；loop 里有第二道保险。
+- `op_busy()`（操作中）与 `work_busy()`（含完成提醒勿扰）不同；命令、手动舵机、状态回显用前者。
+- 持续加热超时是紧急告警：蜂鸣绕过一切静音，网页红条，每 5 分钟重复，灯灭解除。
+
+## 网页
+- 固件页面在 `web.ino` 的 `DEBUG_PAGE`（PROGMEM 原始字符串，定界符 `R"=====(` / `)=====";`）。
+- 设计预览：`build/ui-preview-v2.html`（含设备模拟器，可直接用浏览器打开看效果）。改页面时两边同步。
+- `/state` 字段：heat kettle yzuv servo voice_muted beep_muted phase op lv remain over fault fseq heap boiled。
+- 页面脚本可用 Node 做冒烟测试（从 web.ino 抽 `<script>`，用假 fetch/DOM 跑），改完一定要跑。
+
+## 工具
+- `tools/ota_flash.py` 一键 OTA；`tools/espota.py` 修过的 espota（绑定 LAN IP）。
+- `build/` 被 gitignore：放编译产物、预览、临时脚本。

@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""
+Water Add 一键 OTA 烧录（ESP8266 / D1 mini）
+
+用法（在项目根目录执行）：
+  python tools/ota_flash.py                      # 烧 build/cli/WaterAdd.ino.bin 到默认设备 192.168.8.143
+  python tools/ota_flash.py -i 192.168.8.143     # 指定设备 IP
+  python tools/ota_flash.py --build              # 先用 arduino-cli 编译，再烧
+  python tools/ota_flash.py --scan               # 只找设备（按网页标题 Water Add），不烧
+
+要点（都是实际踩过的坑）：
+  1. ESP8266 的 ArduinoOTA 用 UDP 8266 收握手，设备再主动 TCP 连回电脑。
+     TCP 8266 本来就不监听 —— "connection refused" 是正常现象，不要用它判断 OTA 是否可用。
+     判断方法只有一个：直接发握手，espota 回 "No Answer" 才是真的没起来。
+  2. 密码从 config.h 的 OTA_PASSWORD 读取，不进命令行历史，不打印。
+  3. 本机装了 Tailscale 时，192.168.8.0/24 的路由会被它抢走（metric 5 < 网卡 281）。
+     所有探测和握手必须绑定局域网 IP（默认自动选 192.168.8.20，可用 -I 覆盖）。tools/espota.py
+     是修过的版本：会按 -I 绑定 UDP/TCP 套接字，绕开路由劫持。
+  4. 设备侧 OTA 服务只在 WiFi 连上后才启动；v4.8.1 起连晚了会在 loop 里补启动。
+     老固件若握手 "No Answer"：断电重上电，等 30 秒再试。
+  5. Windows 防火墙需允许 python 入站（设备要连回电脑的临时端口）。本机已放行。
+"""
+import argparse, os, re, socket, subprocess, sys, time, random, urllib.request
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DEFAULT_IP = '192.168.8.143'
+DEFAULT_HOST = '192.168.8.20'
+BIN = os.path.join(ROOT, 'build', 'cli', 'WaterAdd.ino.bin')
+ESPOTA = os.path.join(ROOT, 'tools', 'espota.py')
+ARDUINO_CLI = r'C:\Users\Gm\AppData\Local\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe'
+FQBN = 'esp8266:esp8266:d1_mini'
+NEW_MARKERS = ['id="tbBtn"', 'id="live"', 'cfWater']   # v4.8 页面特征，用于确认烧录成功
+
+
+def read_password():
+    p = os.path.join(ROOT, 'config.h')
+    if not os.path.exists(p):
+        sys.exit('找不到 config.h（WiFi/OTA 密码文件，不提交 git）')
+    m = re.search(r'#define\s+OTA_PASSWORD\s+"([^"]*)"', open(p, encoding='utf-8', errors='ignore').read())
+    if not m:
+        sys.exit('config.h 里没有 #define OTA_PASSWORD "..."')
+    return m.group(1)
+
+
+def lan_ip(device_ip, override=None):
+    """电脑在设备所在网段的局域网 IP：优先 -I 指定；否则用 UDP 选路法取该网段的源地址。"""
+    if override:
+        return override
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.bind(('0.0.0.0', 0))
+        # 先试默认 LAN 地址是否就在设备网段
+        dev_net = device_ip.rsplit('.', 1)[0]
+        if DEFAULT_HOST.startswith(dev_net + '.'):
+            return DEFAULT_HOST
+        s.connect((device_ip, 8266))
+        return s.getsockname()[0]
+    finally:
+        s.close()
+
+
+def tcp_open(ip, port, host, timeout=1.0):
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM); s.settimeout(timeout)
+    try:
+        s.bind((host, 0)); s.connect((ip, port)); return True
+    except Exception:
+        return False
+    finally:
+        s.close()
+
+
+def scan(host, device_ip):
+    """在设备网段找网页标题为 Water Add 的设备（TCP 80），必须绑定局域网 IP。"""
+    import concurrent.futures
+    net = device_ip.rsplit('.', 1)[0]
+    ips = [f'{net}.{i}' for i in range(1, 255)]
+    found = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=128) as ex:
+        for ip, ok in zip(ips, ex.map(lambda ip: tcp_open(ip, 80, host, 0.6), ips)):
+            if not ok:
+                continue
+            try:
+                html = urllib.request.urlopen(f'http://{ip}/', timeout=4).read().decode('utf-8', 'ignore')
+                if '<title>Water Add' in html:
+                    found.append((ip, 'v4.8+' if 'id="tbBtn"' in html else '旧版', len(html)))
+            except Exception:
+                pass
+    return found
+
+
+def build():
+    cli = ARDUINO_CLI if os.path.exists(ARDUINO_CLI) else 'arduino-cli'
+    cmd = [cli, 'compile', '--fqbn', FQBN, '--build-path', os.path.join(ROOT, 'build', 'cli'), '--warnings', 'all', ROOT]
+    print('>> 编译：', ' '.join(cmd))
+    r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
+    tail = (r.stdout + r.stderr)
+    for line in tail.splitlines():
+        if any(k in line for k in ('Sketch uses', 'Global variables', 'IRAM', 'error', 'undefined reference')):
+            print('  ', line.strip())
+    if r.returncode != 0:
+        sys.exit(f'编译失败（exit {r.returncode}）')
+
+
+def verify(ip, pw):
+    print('>> 等待设备重启...')
+    for _ in range(30):
+        time.sleep(3)
+        try:
+            html = urllib.request.urlopen(f'http://{ip}/', timeout=5).read().decode('utf-8', 'ignore')
+            ok = all(m in html for m in NEW_MARKERS)
+            print(f'   设备已回来：页面 {len(html)} 字节，新固件特征：{"✓ 全部命中" if ok else "未命中（可能烧的是旧 bin）"}')
+            try:
+                import json
+                st = json.loads(urllib.request.urlopen(f'http://{ip}/state?token={pw}', timeout=5).read().decode('utf-8'))
+                print(f'   /state: heap={st.get("heap")} B, yzuv={st.get("yzuv")}, phase={st.get("phase")!r}, fault={st.get("fault")}')
+            except Exception as e:
+                print('   /state 读取失败：', e)
+            return ok
+        except Exception:
+            pass
+    print('   设备 90 秒内没有回来 —— 若 USB 还连着，看一下串口/ boot 是否正常。')
+    return False
+
+
+def main():
+    ap = argparse.ArgumentParser(description='Water Add OTA 烧录')
+    ap.add_argument('-i', '--ip', default=DEFAULT_IP, help=f'设备 IP（默认 {DEFAULT_IP}）')
+    ap.add_argument('-I', '--host', default=None, help='电脑局域网 IP（默认自动，Tailscale 环境下会选 192.168.8.20）')
+    ap.add_argument('-f', '--file', default=BIN, help='固件 bin（默认 build/cli/WaterAdd.ino.bin）')
+    ap.add_argument('--scan', action='store_true', help='只找设备，不烧录')
+    ap.add_argument('--build', action='store_true', help='先编译再烧')
+    a = ap.parse_args()
+    host = lan_ip(a.ip, a.host)
+    print(f'电脑局域网 IP：{host}   设备：{a.ip}')
+    if a.scan:
+        for ip, ver, n in scan(host, a.ip):
+            print(f'  找到 {ip}  {ver}  页面 {n} 字节')
+        return
+    if a.build:
+        build()
+    if not os.path.exists(a.file):
+        sys.exit(f'找不到固件 {a.file}，先 --build')
+    age = int(time.time() - os.path.getmtime(a.file))
+    print(f'固件：{a.file}  {os.path.getsize(a.file)} 字节  （{age} 秒前编译）')
+    if age > 6 * 3600:
+        print('   提示：bin 超过 6 小时，确认是最新的（或加 --build）')
+    pw = read_password()
+    cmd = [sys.executable, ESPOTA, '-i', a.ip, '-I', host, '-p', '8266', '-P', str(random.randint(20000, 60000)), '-a', pw, '-f', a.file, '-r']
+    print('>> 发送 OTA 握手并上传（UDP 8266 → 设备回连电脑）...')
+    t0 = time.time()
+    try:
+        r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=240)
+    except subprocess.TimeoutExpired:
+        sys.exit('   超时：设备没有回应握手。老固件请断电重上电，等 30 秒再试。')
+    out = (r.stdout + '\n' + r.stderr).replace(pw, '***')
+    last = [l for l in out.splitlines() if l.strip()][-3:]
+    for l in last:
+        print('  ', l.strip()[:160])
+    if r.returncode != 0 or 'Result: OK' not in out:
+        if 'No Answer' in out:
+            sys.exit('   设备没有回应 OTA 握手：它上面没有运行 OTA 服务（老固件开机 45 秒内没连上 WiFi）。断电重上电后重试；v4.8.1+ 不再有此问题。')
+        sys.exit(f'   烧录失败（exit {r.returncode}）')
+    print(f'   上传完成，用时 {time.time() - t0:.0f} 秒')
+    ok = verify(a.ip, pw)
+    sys.exit(0 if ok else 2)
+
+
+if __name__ == '__main__':
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
+    main()

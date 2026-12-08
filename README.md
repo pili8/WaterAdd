@@ -77,6 +77,20 @@
 2. 根据实际硬件调整 `down`（舵机按下角度）、`down_max`（深压角度）等参数。
    可通过网页控制页的「舵机标定」面板实时调测。
 
+## 编译与烧录
+
+一条命令完成编译 + OTA 上传 + 等重启 + 验证：
+
+```
+python tools/ota_flash.py --build
+```
+
+- 密码自动从 `config.h` 读，不要写进命令行。
+- OTA 握手走 **UDP 8266**、设备反向连电脑；**TCP 8266 不监听是正常的**，别用它判断 OTA 是否可用（详细原理与本机网络坑见 `docs/flashing.md`）。
+- 握手 `No Answer` = 设备上 OTA 没起来（老固件开机 45 秒内没连上 WiFi）：断电重上电再试；v4.8.1 起会自动补启动。
+- USB 兜底：`arduino-cli upload -p COMx --fqbn esp8266:esp8266:d1_mini build\cli\WaterAdd.ino.bin`。
+- 只用 `arduino-cli` 编译到 `build/cli/`；`build/debug/` 是 Arduino IDE 的过期产物，不要拿它烧。
+
 ## 依赖库
 
 通过 Arduino IDE 库管理器安装（内置的不用装）：
@@ -104,9 +118,15 @@ WaterAdd/
 ├── log.ino        # LittleFS：烧水历史（/boil.dat）、使用日志（/log.txt）
 ├── momo.h         # OLED 图标位图数据（XBM 格式）
 ├── config.h       # 本地配置（WiFi/OTA/MQTT 密码，不提交 git）
+├── AGENTS.md      # 给 AI 助手的项目入口：红线、安全语义、烧录方式
 ├── docs/
-│   └── architecture.md  # 系统架构文档
-└── build/         # 编译产物 + OLED 模拟器（gitignore）
+│   ├── architecture.md  # 系统架构文档
+│   ├── principles.md    # 安全原则、EEPROM 地址表、Ticker 规范
+│   └── flashing.md      # 编译与烧录指南（OTA 原理、本机网络坑、USB 兜底）
+├── tools/
+│   ├── ota_flash.py     # 一键 OTA：找设备 → 读密码 → 上传 → 等重启 → 验证
+│   └── espota.py        # 修过的 espota（绑定局域网 IP，绕开 Tailscale 抢路由）
+└── build/         # 编译产物 + 网页设计预览（ui-preview-v2.html）+ 临时脚本（gitignore）
 ```
 
 ## 版本
