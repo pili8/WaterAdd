@@ -75,6 +75,7 @@ body.dark #icoMoon{display:block}
 .mst .v{font-size:.82em;font-weight:700;color:var(--txt3);white-space:nowrap;transition:color .3s}
 .mst .l{font-size:.75em;color:var(--txt3);white-space:nowrap;margin-top:1px}
 .mst.on svg path{fill:var(--ac);stroke:var(--ac)}
+.mst svg .k-hd,.mst svg .k-lid{fill:none;stroke-width:2.2;stroke-linecap:round}  /* 水壶把手/壶盖是开放路径：点亮时只描边，不填充成一坨 */
 .mst.on .v{color:var(--ac)}
 .subttl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.8em;color:var(--txt2);margin-bottom:8px;font-weight:600}
 .subttl span{color:var(--txt3);font-weight:400;text-align:right}
@@ -167,8 +168,8 @@ input[type=number]:focus{border-color:var(--blue)}
 .cf-m p{font-size:.9em;color:var(--txt2);margin-bottom:18px;line-height:1.6}
 .cf-b{display:flex;gap:10px}
 .cf-b .btn{flex:1;min-height:44px}
-.toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(50px);background:var(--card);color:var(--txt);border:1px solid var(--bd);box-shadow:0 4px 16px rgba(0,0,0,.16);border-radius:10px;padding:10px 18px;font-size:.9em;font-weight:600;z-index:999;transition:transform .25s;pointer-events:none;max-width:calc(100% - 40px);white-space:normal;text-align:center;line-height:1.4}  /* 抬高到手机浏览器底部工具栏之上 */
-.toast.show{transform:translateX(-50%) translateY(0)}
+.toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;opacity:0;transform:translateX(-50%) translateY(50px);background:var(--card);color:var(--txt);border:1px solid var(--bd);box-shadow:0 4px 16px rgba(0,0,0,.16);border-radius:10px;padding:10px 18px;font-size:.9em;font-weight:600;z-index:999;transition:transform .25s,opacity .25s;pointer-events:none;max-width:calc(100% - 40px);white-space:normal;text-align:center;line-height:1.4}  /* 抬高到手机浏览器底部工具栏之上 */
+.toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.ter{background:var(--red);color:#fff;border-color:var(--red);box-shadow:0 4px 16px rgba(194,65,12,.3)}
 .pin-o{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
 .pin-m{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:24px;width:100%;max-width:320px;text-align:center}
@@ -211,7 +212,7 @@ input[type=number]:focus{border-color:var(--blue)}
 </div>
 <div class="lg3">
 <div class="st mst" id="g_heat" style="--ac:var(--red)"><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><div class="mw"><div class="v" id="v_heat">--</div><div class="l">加热灯</div></div></div>
-<div class="st mst" id="g_kettle" style="--ac:var(--grn)"><svg viewBox="0 0 24 24"><g transform="translate(-1.1 -1.0) scale(1.09)"><path d="M4 7.4c0-.9.7-1.6 1.6-1.6h9.8c.9 0 1.6.7 1.6 1.6v7c0 3.1-2.5 5.6-5.6 5.6h-1.8C6.5 20 4 17.5 4 14.4z"/><path d="M17.4 10.2h1.2c1.6 0 2.8 1.2 2.8 2.8s-1.2 2.8-2.8 2.8h-1.2"/><path d="M9 4.4h4"/></g></svg><div class="mw"><div class="v" id="v_kettle">--</div><div class="l">水壶</div></div></div>
+<div class="st mst" id="g_kettle" style="--ac:var(--grn)"><svg viewBox="0 0 24 24"><g transform="translate(-1.1 -1.0) scale(1.09)"><path class="k-body" d="M4 7.4c0-.9.7-1.6 1.6-1.6h9.8c.9 0 1.6.7 1.6 1.6v7c0 3.1-2.5 5.6-5.6 5.6h-1.8C6.5 20 4 17.5 4 14.4z"/><path class="k-hd" d="M17.4 10.2h1.2c1.6 0 2.8 1.2 2.8 2.8s-1.2 2.8-2.8 2.8h-1.2"/><path class="k-lid" d="M9 4.4h4"/></g></svg><div class="mw"><div class="v" id="v_kettle">--</div><div class="l">水壶</div></div></div>
 <div class="st mst" id="g_yzuv" style="--ac:var(--blue)"><svg viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg><div class="mw"><div class="v" id="v_yzuv">--</div><div class="l">壶中水</div></div></div>
 </div>
 </div>
