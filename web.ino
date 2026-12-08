@@ -41,7 +41,12 @@ body.bar{padding-top:64px}  /* 吸顶条出现时把页面往下推，不遮住�
 .dot{width:7px;height:7px;border-radius:50%;background:var(--grn)}
 .hd .live.off{color:var(--txt3)}
 .hd .live.off .dot{background:var(--txt3)}
-.tb{width:40px;height:40px;border-radius:10px;border:1px solid var(--bd);background:var(--card);cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--txt2)}
+.tb{width:36px;height:36px;border-radius:10px;border:1px solid var(--bd);background:var(--card);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--txt2);transition:transform .15s,background .15s,color .15s}
+.tb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tb:active{transform:scale(.92);background:var(--cm);color:var(--txt)}
+#icoMoon{display:none}
+body.dark #icoSun{display:none}
+body.dark #icoMoon{display:block}
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:var(--sh)}
 .ch{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:0 0 10px;margin-bottom:12px;border-bottom:1px solid var(--bd)}
 .ch .t{font-size:1em;font-weight:700;display:flex;align-items:center;gap:6px}
@@ -190,7 +195,7 @@ input[type=number]:focus{border-color:var(--blue)}
 <div id="app" style="display:none">
 <div class="hd">
 <div class="t">Water Add</div>
-<div class="hd-r"><div class="live" id="live"><div class="dot"></div><span id="liveTxt">在线</span></div><button class="tb" onclick="toggleTheme()" id="tBtn">☀️</button></div>
+<div class="hd-r"><div class="live" id="live"><div class="dot"></div><span id="liveTxt">在线</span></div><button class="tb" onclick="toggleTheme()" id="tBtn" aria-label="切换日间/夜间"><svg id="icoSun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg id="icoMoon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button></div>
 </div>
 
 <!-- 实时状态：OLED 为设备显存镜像（/screen 每 500ms），待机时设备灭屏，这里同样是黑的 -->
@@ -256,7 +261,7 @@ input[type=number]:focus{border-color:var(--blue)}
 <div class="row col" style="gap:10px"><div class="lb">按键默认档位</div>
 <div class="ig"><div class="if2"><div class="fl">KEY1 低档</div><input type="number" id="lvl_low" min="1" max="10" value="4"></div><div class="if2"><div class="fl">KEY2 高档</div><input type="number" id="lvl_high" min="1" max="10" value="8"></div><button class="btn bsb bs2" style="flex:0 0 64px" onclick="saveLevels()">保存</button></div></div>
 <div class="row"><div class="lb">夜间静音<small>23:00 ~ 07:00 自动关闭语音与蜂鸣（故障报警除外）</small></div><div class="sw" id="nm_sw" onclick="this.classList.toggle('on');setNight(this.classList.contains('on')?1:0)"></div></div>
-<div class="row"><div class="lb">云端百分比命令<small>米家 / 巴法云发 1~100 时：关 = 只放水，开 = 放水 + 加热</small></div><div class="sw" id="sw_pmode" onclick="this.classList.toggle('on');setPmode(this.classList.contains('on')?1:0)"></div></div>
+<div class="row col" style="gap:8px"><div class="lb">云端百分比命令<small>米家 / 巴法云发 1~100 时按哪种模式执行</small></div><div class="seg" style="width:220px;align-self:flex-end"><button class="sg" id="pm0" onclick="setPmode(0)">只放水</button><button class="sg" id="pm1" onclick="setPmode(1)">接水+加热</button></div></div>
 <div class="row col" style="gap:8px"><div class="lb">屏幕倒计时<small>按「烧水 80%」+ 秒数同屏，或只显示大号秒数</small></div><div class="seg" style="width:220px;align-self:flex-end"><button class="sg" id="cs0" onclick="setcnt(0)">同屏</button><button class="sg act" id="cs1" onclick="setcnt(1)">分开</button></div></div>
 <div class="row col" style="gap:8px;border-bottom:none">
 <div class="row" style="padding:0"><div class="lb" style="flex:0 0 auto;white-space:nowrap">定时烧水</div><div class="seg" style="flex:0 0 220px"><button class="sg act" id="sch_daily" onclick="schMode(1)">每天</button><button class="sg" id="sch_once" onclick="schMode(2)">仅一次</button><button class="sg" id="sch_off" onclick="schMode(0)">关闭</button></div></div>
@@ -304,7 +309,7 @@ function api(p){return fetch(p+(p.indexOf('?')<0?'?':'&')+'token='+encodeURIComp
 /* ---------- 通用 ---------- */
 var toastEl=null,toastT=0;
 function toast(m,ok){if(!toastEl){toastEl=document.createElement('div');toastEl.className='toast';document.body.appendChild(toastEl)}toastEl.textContent=m;toastEl.classList.toggle('ter',ok===false);toastEl.classList.add('show');clearTimeout(toastT);toastT=setTimeout(function(){toastEl.classList.remove('show')},2200);}
-function toggleTheme(){document.body.classList.toggle('dark');tBtn.textContent=document.body.classList.contains('dark')?'🌙':'☀️';try{localStorage.setItem('wa_th',document.body.classList.contains('dark')?'d':'l')}catch(e){}}
+function toggleTheme(){document.body.classList.toggle('dark');try{localStorage.setItem('wa_th',document.body.classList.contains('dark')?'d':'l')}catch(e){}}  /* 图标由 CSS 按 body.dark 切换太阳/月亮 */
 function paint(r){var p=(r.value-r.min)/(r.max-r.min)*100;r.style.setProperty('--p',p+'%');}
 /* ---------- 控制：/cmd /stop /set /key ---------- */
 function lvd(v){lvv.textContent=v;lvi.textContent='≈ '+Math.round(v*UW/10)+' 秒';}
@@ -323,7 +328,8 @@ function keyApi(btn,act){api('/key?btn='+btn+'&act='+act).then(function(r){retur
 function setcnt(v){api('/setcnt?m='+v).then(function(r){return r.text()}).then(function(s){toast(s);cntUI(v)}).catch(function(){toast('网络错误',false)});}
 function cntUI(v){CS=v;cs0.className='sg'+(v==0?' act':'');cs1.className='sg'+(v==1?' act':'');}
 function setNight(v){api('/night?on='+v).then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
-function setPmode(v){api('/setmode?m='+v).then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
+function pmodeUI(v){pm0.className='sg'+(v==0?' act':'');pm1.className='sg'+(v==1?' act':'');}
+function setPmode(v){api('/setmode?m='+v).then(function(r){return r.text()}).then(function(s){toast(s);pmodeUI(v)}).catch(function(){toast('网络错误',false)});}
 function toggleMute(dev,el){el.classList.toggle('on');var on=el.classList.contains('on')?1:0;api('/mute?dev='+dev+'&muted='+(on?0:1)).then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
 function saveLevels(){api('/setlevel?low='+lvl_low.value+'&high='+lvl_high.value).then(function(r){return r.text()}).then(function(s){toast(s);if(s.indexOf('已保存')>=0)syncKey()}).catch(function(){toast('网络错误',false)});}
 function saveServo(){api('/setservo?down='+sv_down.value+'&max='+sv_max.value).then(function(r){return r.text()}).then(function(s){toast(s);if(s.indexOf('已保存')>=0){CFG.down=+sv_down.value;CFG.downmax=+sv_max.value;btnDown.textContent='放水 '+CFG.down+'°';btnMax.textContent='深压 '+CFG.downmax+'°';}}).catch(function(){toast('网络错误',false)});}
@@ -339,7 +345,7 @@ function loadLog(){api('/log').then(function(r){return r.text()}).then(function(
 function clearLog(){cfClear.style.display='flex';}
 function doClear(){api('/clearlog').then(function(r){return r.text()}).then(function(s){toast(s);loadBoil();loadLog()}).catch(function(){toast('网络错误',false)});}
 function doReset(){api('/resetdefault').then(function(r){return r.text()}).then(function(s){toast(s);setTimeout(function(){location.reload()},900)}).catch(function(){toast('网络错误',false)});}
-function loadCfg(){api('/cfg').then(function(r){return r.json()}).then(function(j){CFG=j;btnDown.textContent='放水 '+j.down+'°';btnMax.textContent='深压 '+j.downmax+'°';sv_down.value=j.down;sv_max.value=j.downmax;sv_maxwater.value=j.maxwater;lvl_low.value=j.low;lvl_high.value=j.high;UW=j.maxwater;capS.textContent=UW+10;cntUI(j.style);syncKey();sw_pmode.className='sw'+(j.pmode==1?' on':'');lvd(lv.value);cur=j.down;deg.textContent=j.down+'°';ang.value=j.down;paint(ang);loadBoil();}).catch(function(){});}
+function loadCfg(){api('/cfg').then(function(r){return r.json()}).then(function(j){CFG=j;btnDown.textContent='放水 '+j.down+'°';btnMax.textContent='深压 '+j.downmax+'°';sv_down.value=j.down;sv_max.value=j.downmax;sv_maxwater.value=j.maxwater;lvl_low.value=j.low;lvl_high.value=j.high;UW=j.maxwater;capS.textContent=UW+10;cntUI(j.style);syncKey();pmodeUI(j.pmode);lvd(lv.value);cur=j.down;deg.textContent=j.down+'°';ang.value=j.down;paint(ang);loadBoil();}).catch(function(){});}
 /* ---------- 状态轮询 /state：三格 + 静音胶囊 + 舵机 + 吸顶条 ---------- */
 var lastFseq=-1,faultAck=false;  // 故障提醒序号：固件每 5 分钟重复提醒时 +1，页面重新弹出；点"知道了"只隐藏到下次提醒
 function bar(j){
@@ -399,7 +405,7 @@ function bindSimKey(el,btn){
 function start(){tick();setInterval(function(){if(!document.hidden)tick();},500);loadSch();loadBoil();loadLog();startMirror();bindSimKey(wk1,1);bindSimKey(wk2,2);loadCfg();paint(lv);}  // 页面在后台时不轮询，多开网页零开销
 function login(){T=pw.value;api('/state').then(function(r){if(r.ok){localStorage.wa_t=T;gate.style.display='none';app.style.display='';start();}else{pw.classList.add('error');setTimeout(function(){pw.classList.remove('error')},400);pw.value='';}}).catch(function(){toast('网络错误',false)});}
 if(T){api('/state').then(function(r){if(r.ok){gate.style.display='none';app.style.display='';start();}}).catch(function(){});}
-try{if(localStorage.wa_th==='d'){document.body.classList.add('dark');tBtn.textContent='🌙'}}catch(e){}
+try{if(localStorage.wa_th==='d'){document.body.classList.add('dark')}}catch(e){}
 document.getElementById('pw').addEventListener('keydown',function(e){if(e.key==='Enter')login();});
 </script></body></html>
 )=====";
