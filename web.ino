@@ -52,13 +52,15 @@ body.dark #icoMoon{display:block}
 .ch{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:0 0 10px;margin-bottom:12px;border-bottom:1px solid var(--bd)}
 .ch .t{font-size:1em;font-weight:700;display:flex;align-items:center;gap:6px}
 .snds{display:flex;align-items:center;gap:6px;flex:0 0 auto}
-.sbtn{display:flex;align-items:center;gap:5px;height:30px;padding:0 11px 0 9px;border-radius:15px;border:1px solid var(--bd);background:var(--cm);cursor:pointer;font-family:inherit;color:var(--txt3);transition:all .16s}
+.sbtn{display:flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 9px;border-radius:14px;border:1px solid var(--bd);background:transparent;cursor:pointer;font-family:inherit;color:var(--txt3);transition:all .16s}
 .sbtn svg{width:14px;height:14px;flex:0 0 14px;fill:currentColor;stroke:currentColor}
 .sbtn svg .slash{display:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
-.sbtn:not(.on) svg .slash{display:block}
-.sbtn em{font-style:normal;font-size:.79em;font-weight:700;line-height:1}
+.sbtn em{font-style:normal;font-size:.75em;font-weight:600;line-height:1}
 .sbtn:active{transform:scale(.96)}
-.sbtn.on{background:var(--bs);border-color:transparent;color:var(--blue)}
+/* 语音/蜂鸣胶囊：开（默认开机态）低调——透明底、细边、灰字；关（静音）反色实心 + 斜杠，一眼可见 */
+.sbtn.on{background:transparent;border-color:var(--bd);color:var(--txt3)}
+.sbtn:not(.on){background:var(--txt);color:var(--bg);border-color:var(--txt)}
+.sbtn:not(.on) svg .slash{display:block}
 .live-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .live-left{grid-column:span 2;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:5px;min-height:0}
 #oled{width:100%;max-width:238px;display:block;margin:0 auto;border-radius:4px;background:#000;border:none;image-rendering:pixelated}
