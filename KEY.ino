@@ -21,7 +21,7 @@ void showClock(bool from_radar) {
   if (!clock_on_screen) {
     // 屏幕没亮 → 画时钟
     u8g2.clearBuffer();
-    if (yzuv == 1) {
+    if (yzuv == 2) {   // 确定有水
       u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
       u8g2.drawUTF8(24, 14, "水已烧好");
     }
@@ -46,12 +46,8 @@ void showClock(bool from_radar) {
 
 //=========================按键1=========================================
 
-void attachKEY1() {  //短按：有任务→停止并播报；空闲→显示时钟（不受冷却限制）
-  if (work_busy()) {
-    dzji_up(2);  //舵机抬起复位，0完成烧水，1中途停止，2中止并语音
-  } else {
-    showClock(false);
-  }
+void attachKEY1() {  //短按：操作中→停止并播报；提醒响铃中→只静音提醒；空闲→显示时钟（不受冷却限制）
+  short_press();
   beep(100);  //蜂鸣器
   //  int currentAngle = myservo1.read();  // 读取舵机当前角度
   //   if (currentAngle != up) {  // 如果舵机当前角度不是复位角度，说明舵机正在工作
@@ -65,13 +61,13 @@ void attachKEY1() {  //短按：有任务→停止并播报；空闲→显示时
 
 void attachDoubleClickKEY1() {  //双击
   beep(200);
-  dzji_down(uvww_didh, 0);  //低档放水，不加热
+  request_op(uvww_didh, 0, false);  //低档放水，不加热（可能有水时第一次只提示）
 }
 
 
 void attachLongPressStartKEY1() {  //长按开始：触发一次低档接水+加热
   beep(400);
-  dzji_down(uvww_didh, 1);  //低档放水，加热
+  request_op(uvww_didh, 1, false);  //低档放水，加热
 }
 
 void attachDuringLongPressKEY1() {  //长按保持：蜂鸣反馈（动作已在开始时触发，不再重复）
@@ -79,23 +75,19 @@ void attachDuringLongPressKEY1() {  //长按保持：蜂鸣反馈（动作已在
 }
 //=========================按键2=========================================
 
-void attachKEY2() {  //短按：有任务→停止并播报；空闲→显示时钟（不受冷却限制）
-  if (work_busy()) {
-    dzji_up(2);  //舵机抬起复位
-  } else {
-    showClock(false);
-  }
+void attachKEY2() {  //短按：操作中→停止并播报；提醒响铃中→只静音提醒；空闲→显示时钟（不受冷却限制）
+  short_press();
   beep(100);  //蜂鸣器
 }
 
 void attachDoubleClickKEY2() {  //双击
   beep(200);
-  dzji_down(uvww_gcdh, 0);  //高档放水，不加热
+  request_op(uvww_gcdh, 0, false);  //高档放水，不加热
 }
 
 void attachLongPressStartKEY2() {  //长按开始：触发一次高档接水+加热
   beep(400);
-  dzji_down(uvww_gcdh, 1);
+  request_op(uvww_gcdh, 1, false);
 }
 
 void attachDuringLongPressKEY2() {  //长按保持：蜂鸣反馈
@@ -117,7 +109,7 @@ void attachLongPressStart12() {
 void attachLongPressStop12() {
   bool is_bounce = (millis() - last_kettle_event < 3000);
   last_kettle_event = millis();
-  dzji_up(1);  //舵机抬起复位，状态同步必须执行
+  dzji_up(4);  // 水壶移开：舵机抬起复位，清壶中水状态（状态同步必须执行）
   if (!is_bounce) {
     beep(100);
   }
@@ -127,13 +119,13 @@ void attachLongPressStop12() {
 //=========================按键KEY13，雷达=========================================
 //长按开始
 void attachLongPressStart13() {
-  if (work_busy()) return;  // 操作进行中，雷达不干扰
+  if (op_busy()) return;  // 操作进行中，雷达不干扰（完成提醒响铃中仍可亮屏看时钟）
   // 统一走 showClock：三层防闪（续命+冷却+按键豁免）
   if (yzuv == 1 && lwda == 1) {
     // 有水 + 允许雷达 → 先显示喝水提醒图标 8 秒
     OLED(10, 8000);
     lwda = 0;
-    tixk(20, 50, 50, 0);
+    tixk(20, 50, 50, 0, false);  // 20 秒后重新允许雷达（num=0 不响铃）
     // 8 秒后图标结束 → 显示时间（冷却检查在 showClock 里）
     // 用 OLED_ticker 而不是 jxre_ticker（避免与渐进按压冲突）
     OLED_ticker.once_ms_scheduled(8000, []() {
@@ -329,64 +321,64 @@ void RX_su() {  // 串口语音接收（逐字节对齐帧头：丢字节后可�
           dzji_up(2);
           break;
         case 0x01:  // 开始自动烧水
-          dzji_down(uvww_gcdh - 1, 1);
+          request_op(uvww_gcdh - 1, 1, false);
           break;
         case 0x02:  // 少烧一点水
-          dzji_down(uvww_didh, 1);
+          request_op(uvww_didh, 1, false);
           break;
         case 0x03:  // 多烧一点水
-          dzji_down(uvww_gcdh, 1);
+          request_op(uvww_gcdh, 1, false);
           break;
         case 0x20:           // 语音烧水百分比，
-          dzji_down(10, 1);  // 水位1~10，是否加热01
+          request_op(10, 1, false);  // 水位1~10，是否加热01
           break;
 
         case 0x21:
-          dzji_down(1, 1);
+          request_op(1, 1, false);
           break;
 
         case 0x22:
-          dzji_down(2, 1);
+          request_op(2, 1, false);
           break;
 
         case 0x23:
-          dzji_down(3, 1);
+          request_op(3, 1, false);
           break;
 
         case 0x24:
-          dzji_down(4, 1);
+          request_op(4, 1, false);
           break;
 
         case 0x25:
-          dzji_down(5, 1);
+          request_op(5, 1, false);
           break;
 
         case 0x26:
-          dzji_down(6, 1);
+          request_op(6, 1, false);
           break;
 
         case 0x27:
-          dzji_down(7, 1);
+          request_op(7, 1, false);
           break;
 
         case 0x28:
-          dzji_down(8, 1);
+          request_op(8, 1, false);
           break;
 
         case 0x29:
-          dzji_down(9, 1);
+          request_op(9, 1, false);
           break;
 
         case 0x31:          // 开始接水|开始自动放水|放水|冷水
-          dzji_down(uvww_gcdh + 1, 0);  // 水位1~10，是否加热01
+          request_op(uvww_gcdh + 1, 0, false);  // 水位1~10，是否加热01
           break;
 
         case 0x32:          // 放一点水
-          dzji_down(uvww_didh + 1, 0);  // 水位1~10，是否加热01
+          request_op(uvww_didh + 1, 0, false);  // 水位1~10，是否加热01
           break;
 
         case 0x33:           // 放一壶水|一壶冷水
-          dzji_down(10, 0);  // 水位1~10，是否加热01
+          request_op(10, 0, false);  // 水位1~10，是否加热01
           break;
 
         default:

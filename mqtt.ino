@@ -11,13 +11,14 @@
 //  与 desktop_ctrl 的私钥 clientId 并存永不互踢。
 //
 //  五重防掉线（针对 desktop_ctrl 三四天掉线的根因修复）：
-//    ① 重试永不封顶：5s 起指数退避，上限 30s，掉线期间持续重连
+//    ① 重试永不封顶：5s 起指数退避到 30s；连续失败 10 次后放慢到 2 分钟一次（外网故障时少卡主循环）
 //    ② 每 12 小时主动断开重连一次，清理服务端陈旧会话
-//    ③ MQTT 断线超 10 分钟且 WiFi 显示正常 → 强制 WiFi 重连，破「僵尸连接」
-//    ④ 心跳 60s，loop() 每圈调用，全程不阻塞主循环
+//    ③ MQTT 断线超 10 分钟 且 局域网探测不通（10 分钟内无人访问网页、网关 DNS 无回应）→ 才强制 WiFi 重连；
+//      外网断/巴法云故障时 WiFi 和网页、OTA 一律不动
+//    ④ 心跳 30s，loop() 每圈调用；DNS 结果缓存 10 分钟（hostByName 超时 3s），连接用 IP 不再反复解析
 //    ⑤ 回环屏蔽：忽略自己刚发布的状态回显（含订阅时的历史重放）
 //
-//  状态回显：工作中 = 档位百分比（或 on），停止/完成 = off。
+//  状态回显：工作中 = 档位百分比（或 on），停止/完成 = off（完成提醒响铃期间不算"工作中"）。
 //  米家 / 小程序里显示的设备状态永远是真实的。
 // =====================================================================
 #include <PubSubClient.h>
@@ -29,7 +30,7 @@ WiFiClient bemfaClient;
 PubSubClient bemfa(bemfaClient);
 
 unsigned long bemfaReconnectAt = 0;      // 上次重连尝试时刻（0=立即尝试）
-unsigned long bemfaReconnectGap = 5000;  // 重连间隔（指数退避，上限 30s）
+unsigned long bemfaReconnectGap = 5000;  // 重连间隔（指数退避，上限 30s；连续失败 10 次后 2 分钟）
 unsigned long bemfaDownSince = 0;        // 本次掉线起始时刻（0=在线）
 unsigned long bemfaLastRefresh = 0;      // 上次强制刷新连接（12h 周期）
 unsigned long bemfaLastPubAt = 0;        // 上次发布时刻（回环屏蔽窗口）
@@ -37,8 +38,12 @@ unsigned long bemfaLastStateAt = 0;      // 上次状态保底发布
 char bemfaLastPubMsg[16] = "";             // 上次发布的消息（回环屏蔽比对，固定缓冲避免堆碎片）
 int bemfaBusyLast = -1;                  // 上次忙碌状态（变化触发发布）
 int bemfaPct = 0;                        // 最近云端命令对应的百分比（回显用）
+IPAddress bemfaIp;                       // bemfa.com 解析结果（缓存，避免每次重连都阻塞做 DNS）
+bool bemfaIpOk = false;
+unsigned long bemfaIpAt = 0;             // 解析时刻（10 分钟后重新解析）
+int bemfaFailN = 0;                      // 连续连接失败次数
 
-// 工作状态判断统一使用 WaterAdd.ino 的 work_busy()（按压/甩/计时/倒计时/提醒任一在跑）
+// 工作状态判断：op_busy() = 有操作在执行（回显/命令用）；work_busy() 含完成提醒响铃（勿扰场景用），定义在 WaterAdd.ino
 
 void bemfa_publish(const char *msg)  // 发布并记录（供回环屏蔽比对）
 {
@@ -80,8 +85,7 @@ void bemfa_callback(char *topic, byte *payload, unsigned int length)  // 收到�
     bemfa_publish("off");
   } else if (msg == "on") {
     bemfaPct = BEMFA_DEFAULT_LEVEL * 10;
-    if (work_busy()) dzji_up(2);  // 有任务在跑 → 先停止（防多组 ticker 冲突）
-    dzji_down(BEMFA_DEFAULT_LEVEL, 1);  // 打开 = 默认档放水+加热
+    if (request_op(BEMFA_DEFAULT_LEVEL, 1, false) == 2) return;  // 壶中可能有水：10 秒内重发同一命令即确认
     bemfa_publish_pct(bemfaPct);
   } else {
     int pct = msg.toInt();  // 数字 1~100 = 烧水量百分比
@@ -90,31 +94,73 @@ void bemfa_callback(char *topic, byte *payload, unsigned int length)  // 收到�
       if (level < 1) level = 1;
       if (level > 10) level = 10;
       bemfaPct = level * 10;
-      if (work_busy()) dzji_up(2);  // 有任务在跑 → 先停止
-      dzji_down(level, yun_pct_heat);  // 模式由网页设置：0=只放水，1=放水+加热
+      if (request_op(level, yun_pct_heat, false) == 2) return;  // 模式由网页设置：0=只放水，1=放水+加热
       bemfa_publish_pct(bemfaPct);
     }
   }
 }
 
+bool bemfa_resolve()  // 解析 bemfa.com 并缓存 10 分钟（DNS 超时 3 秒，只在缓存失效时阻塞一次）；之后连接直接用 IP
+{
+  if (bemfaIpOk && millis() - bemfaIpAt < 600000UL) return true;
+  IPAddress ip;
+  if (WiFi.hostByName(bemfaServer, ip, 3000) == 1) {
+    bemfaIp = ip; bemfaIpOk = true; bemfaIpAt = millis();
+    bemfa.setServer(bemfaIp, bemfaPort);
+    return true;
+  }
+  return false;
+}
+
+void bemfa_fail()  // 连接失败退避：5s 起翻倍到 30s；连续失败 10 次（约 3.5 分钟）后放慢到 2 分钟一次，减轻对主循环的阻塞
+{
+  bemfaFailN++;
+  bemfaReconnectGap *= 2;
+  if (bemfaReconnectGap > 30000UL) bemfaReconnectGap = 30000UL;
+  if (bemfaFailN >= 10) bemfaReconnectGap = 120000UL;
+  if (bemfaFailN % 10 == 0) bemfaIpOk = false;  // 长时间连不上：丢弃缓存 IP，下次重新解析（服务器可能换了地址）
+}
+
+bool lan_alive()  // 局域网是否可达：10 分钟内有人访问过网页 = 通；否则向网关发一次 DNS 查询（1.5 秒超时），有回应 = 通
+{
+  if (millis() - web_last_hit < 600000UL) return true;
+  WiFiUDP probe;
+  if (!probe.begin(0)) return false;
+  static const uint8_t q[] = {0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+                              6, 'b', 'e', 'm', 'f', 'a', 3, 'c', 'o', 'm', 0, 0x00, 0x01, 0x00, 0x01};
+  probe.beginPacket(WiFi.gatewayIP(), 53);
+  probe.write(q, sizeof(q));
+  probe.endPacket();
+  unsigned long t = millis();
+  while (millis() - t < 1500) {
+    if (probe.parsePacket() > 0) { probe.stop(); return true; }
+    delay(2);
+  }
+  probe.stop();
+  return false;
+}
+
 void bemfa_connect()  // 连接（认证方式二：独立 clientId + appID/secretKey）
 {
+  if (!bemfa_resolve()) { bemfa_fail(); return; }
   String cid = String("wateradd") + String(ESP.getChipId(), HEX);
   if (bemfa.connect(cid.c_str(), BEMFA_APPID, BEMFA_SECRETKEY)) {
     bemfaReconnectGap = 5000;
+    bemfaFailN = 0;
     bemfaDownSince = 0;
     bemfaBusyLast = -1;    // 触发下一圈重新发布状态
     bemfa_publish_state();  // 先发布当前状态……
     bemfa.subscribe(BEMFA_TOPIC);  // ……再订阅（历史重放会被回环屏蔽吞掉）
   } else {
-    bemfaReconnectGap *= 2;
-    if (bemfaReconnectGap > 30000UL) bemfaReconnectGap = 30000UL;
+    bemfa_fail();
   }
 }
 
 void mqtt_setup()  // setup() 末尾调用（首次连接由 mqtt_loop 异步完成，不阻塞启动）
 {
-  bemfa.setServer(bemfaServer, bemfaPort);
+  // 服务器地址在首次 DNS 解析成功后设置（见 bemfa_resolve）
+  bemfa.setKeepAlive(30);      // ④ 心跳 30s（PubSubClient 默认 15s，30s 够用且更省流量）
+  bemfa.setSocketTimeout(3);   // 等 CONNACK 最多 3 秒（默认 15 秒会长时间卡住主循环）
   bemfa.setCallback(bemfa_callback);
   bemfaLastRefresh = millis();
   bemfaReconnectAt = 0;
@@ -131,10 +177,13 @@ void mqtt_loop()  // loop() 中调用：重连、心跳、状态回显
       bemfaReconnectAt = millis();
       bemfa_connect();
     }
-    // ③ 僵尸 WiFi 检测：掉线超 10 分钟且 WiFi 显示正常 → 强制 WiFi 重连
+    // ③ 僵尸 WiFi 检测：掉线超 10 分钟 且 局域网探测不通 → 才强制 WiFi 重连（外网断/巴法云故障时不动 WiFi，否则会周期性踢掉网页和 OTA）
     if (millis() - bemfaDownSince > 600000UL) {
-      WiFi.disconnect();
-      WiFi.begin(ssid, password);
+      if (!lan_alive()) {
+        log_event("MQTT 长时间断线且局域网无响应，重连 WiFi");
+        WiFi.disconnect();
+        WiFi.begin(ssid, password);
+      }
       bemfaDownSince = millis();  // 重置计时，避免连续踢 WiFi
     }
     return;
@@ -143,8 +192,8 @@ void mqtt_loop()  // loop() 中调用：重连、心跳、状态回显
   bemfaDownSince = 0;
   bemfa.loop();  // ④ 心跳与收消息
 
-  // 状态回显：忙碌状态变化时立即发布（物理按键停止、60秒兜底、任务完成全覆盖）
-  bool busy = work_busy();
+  // 状态回显：忙碌状态变化时立即发布（物理按键停止、兜底抬起、任务完成全覆盖）；完成提醒响铃期间不算"工作中"
+  bool busy = op_busy();
   if ((busy ? 1 : 0) != bemfaBusyLast) {
     bemfaBusyLast = busy ? 1 : 0;
     bemfa_publish_state();
