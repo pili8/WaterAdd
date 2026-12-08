@@ -24,16 +24,16 @@ static const char DEBUG_PAGE[] PROGMEM = R"=====(
 body.dark{--bg:#15130F;--card:#1E1B16;--cm:#282420;--txt:#EDEAE4;--txt2:#B5AFA5;--txt3:#8C867C;--bd:#333028;--bd2:#454136;--blue:#6AB4E8;--bs:rgba(106,180,232,.14);--red:#FF8A7A;--rs:rgba(255,138,122,.14);--warn:#F5A623;--ws:rgba(245,166,35,.14);--grn:#5BC98A;--gs:rgba(91,201,138,.14);--sw:#454136;--sh:0 1px 2px rgba(0,0,0,.3)}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{overflow-x:hidden;max-width:100%}
-body{background:var(--bg);color:var(--txt);font-family:-apple-system,'PingFang SC','Segoe UI',sans-serif;font-size:14px;line-height:1.55;padding:0 16px 60px;max-width:440px;margin:0 auto;transition:background .25s,color .25s;width:100%}
-/* 吸顶状态条：设备按压/放水/烧水期间出现，滚到哪都能停（数据来自 /state 的 phase/op/remain） */
+body{background:var(--bg);color:var(--txt);font-family:-apple-system,'PingFang SC','Segoe UI',sans-serif;font-size:14px;line-height:1.55;padding:0 16px 60px;max-width:440px;margin:0 auto;transition:background .25s,color .25s,padding-top .3s;width:100%}
+body.bar{padding-top:64px}  /* 吸顶条出现时把页面往下推，不遮住标题行和语音/蜂鸣按钮 */
+/* 吸顶状态条：设备按压/放水/烧水期间出现，滚到哪都能停（数据来自 /state 的 phase/op/remain）；卡片式配色，日间白底夜间深底 */
 .topbar{position:fixed;top:0;left:0;right:0;z-index:90;display:flex;justify-content:center;transform:translateY(-110%);transition:transform .3s;pointer-events:none}
 .topbar.show{transform:none;pointer-events:auto}
-.tb-in{display:flex;align-items:center;gap:10px;margin:8px auto 0;width:calc(100% - 32px);max-width:408px;background:var(--txt);color:var(--bg);border-radius:12px;padding:8px 8px 8px 14px;box-shadow:0 6px 20px rgba(0,0,0,.25)}
+.tb-in{display:flex;align-items:center;gap:10px;margin:8px auto 0;width:calc(100% - 32px);max-width:408px;background:var(--card);color:var(--txt);border:1px solid var(--bd);border-radius:12px;padding:8px 8px 8px 14px;box-shadow:0 4px 16px rgba(0,0,0,.14)}
 .tb-in .dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:var(--blue)}
 .tb-in .lb{font-size:.93em;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tb-in .cd{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.05em;white-space:nowrap}
 .tb-in .sp{background:var(--red);color:#fff;border:none;border-radius:8px;min-height:34px;padding:0 14px;font-family:inherit;font-weight:700;font-size:.86em;cursor:pointer}
-body.dark .tb-in .sp{color:#15130F}
 .hd{padding:18px 4px 12px;display:flex;align-items:center;justify-content:space-between}
 .hd .t{font-size:1.2em;font-weight:700}
 .hd-r{display:flex;align-items:center;gap:12px}
@@ -73,7 +73,7 @@ body.dark .tb-in .sp{color:#15130F}
 .subttl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.8em;color:var(--txt2);margin-bottom:8px;font-weight:600}
 .subttl span{color:var(--txt3);font-weight:400;text-align:right}
 .keyrow{display:flex;gap:12px;justify-content:center;align-items:center}
-.keybtn{flex:1;max-width:140px;height:62px;border-radius:14px;border:2px solid var(--bd2);background:linear-gradient(145deg,var(--card) 0%,var(--cm) 100%);color:var(--txt);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:none;transition:all .12s;font-family:inherit;box-shadow:0 3px 6px rgba(31,27,23,.12),inset 0 1px 0 rgba(255,255,255,.3)}
+.keybtn{flex:1;max-width:140px;height:62px;border-radius:14px;border:2px solid var(--bd2);background:linear-gradient(145deg,var(--card) 0%,var(--cm) 100%);color:var(--txt);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;transition:all .12s;font-family:inherit;box-shadow:0 3px 6px rgba(31,27,23,.12),inset 0 1px 0 rgba(255,255,255,.3)}  /* pan-y：手指落在按键上纵向滑动仍滚屏，滑动一开始就取消按压，不会误触 */
 .keybtn .kn{font-size:.93em;font-weight:800;line-height:1.25}
 .keybtn .kd{font-size:.79em;color:var(--txt2);line-height:1.25}
 .keybtn .kl{font-size:.75em;color:var(--txt3);line-height:1.25}
@@ -161,9 +161,9 @@ input[type=number]:focus{border-color:var(--blue)}
 .cf-m p{font-size:.9em;color:var(--txt2);margin-bottom:18px;line-height:1.6}
 .cf-b{display:flex;gap:10px}
 .cf-b .btn{flex:1;min-height:44px}
-.toast{position:fixed;bottom:28px;left:50%;transform:translateX(-50%) translateY(50px);background:var(--txt);color:var(--bg);border-radius:8px;padding:10px 20px;font-size:.9em;font-weight:600;z-index:999;transition:transform .25s;pointer-events:none;max-width:calc(100% - 40px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%) translateY(50px);background:var(--card);color:var(--txt);border:1px solid var(--bd);box-shadow:0 4px 16px rgba(0,0,0,.16);border-radius:10px;padding:10px 18px;font-size:.9em;font-weight:600;z-index:999;transition:transform .25s;pointer-events:none;max-width:calc(100% - 40px);white-space:normal;text-align:center;line-height:1.4}  /* 抬高到手机浏览器底部工具栏之上 */
 .toast.show{transform:translateX(-50%) translateY(0)}
-.toast.ter{background:var(--red);color:#fff}
+.toast.ter{background:var(--red);color:#fff;border-color:var(--red);box-shadow:0 4px 16px rgba(194,65,12,.3)}
 .pin-o{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
 .pin-m{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:24px;width:100%;max-width:320px;text-align:center}
 .pin-m h3{font-size:1.05em;margin-bottom:16px;font-weight:600}
@@ -346,7 +346,7 @@ function bar(j){
   var ph=j.phase||'',on=!!ph;
   if(j.fault){if(j.fseq!==lastFseq){lastFseq=j.fseq;faultAck=false}on=!faultAck;tbBtn.textContent='知道了'}
   else{if(lastFseq>=0){lastFseq=-1;faultAck=false}tbBtn.textContent='停止'}
-  topbar.classList.toggle('show',on);
+  topbar.classList.toggle('show',on);document.body.classList.toggle('bar',on);  // 出现时页面下推 64px，不遮标题行
   bWater.classList.remove('run');bHeat.classList.remove('run');bBoil.classList.remove('run');
   if(j.fault){tbLb.textContent='⚠ 持续加热超时';tbCd.textContent='请检查水壶';tbDot.style.background='var(--red)';return}
   if(!on)return;
@@ -375,7 +375,7 @@ octx.fillStyle='#000';octx.fillRect(0,0,256,128);
 function drawOLED(u8){
   if(!u8||u8.length<1024)return;
   octx.fillStyle='#000';octx.fillRect(0,0,256,128);octx.fillStyle='#fff';
-  for(var y=0;y<64;y++){var page=y>>3,bit=7-(y&7),base=page*128;for(var x=0;x<128;x++){if((u8[base+x]>>bit)&1)octx.fillRect(x*2,y*2,2,2);}}
+  for(var y=0;y<64;y++){var page=y>>3,bit=y&7,base=page*128;for(var x=0;x<128;x++){if((u8[base+x]>>bit)&1)octx.fillRect(x*2,y*2,2,2);}}  // u8g2 显存 = SSD1306 页格式，最低位是最上面一行
 }
 function pollMirror(){
   if(document.hidden)return;
@@ -384,13 +384,16 @@ function pollMirror(){
 function startMirror(){if(mTimer)clearInterval(mTimer);mTimer=setInterval(pollMirror,500);pollMirror();}
 document.addEventListener('visibilitychange',function(){if(!document.hidden){pollMirror();tick();}});  // 回到前台立即刷新一次；后台期间两路轮询都暂停
 
-/* ---------- 模拟按键：短按/双击/长按（与设备 OneButton 手势一致） ---------- */
+/* ---------- 模拟按键：短按/双击/长按（与设备 OneButton 手势一致）----------
+   用 Pointer 事件：触摸后浏览器不会再补发合成鼠标事件（不会一次点击算两次）；
+   .keybtn 为 touch-action:pan-y，手指一滑动浏览器就发 pointercancel → 取消按压，滚屏不会误触 */
 function bindSimKey(el,btn){
-  var t1=0,t2=0,longFired=false,lastUp=0,pending=false;
-  function start(e){e.preventDefault();longFired=false;el.classList.add('down');t1=setTimeout(function(){longFired=true;keyApi(btn,'long')},800);}
-  function end(){el.classList.remove('down');clearTimeout(t1);if(longFired)return;var now=Date.now();if(now-lastUp<400){pending=false;clearTimeout(t2);keyApi(btn,'double');}else{pending=true;clearTimeout(t2);t2=setTimeout(function(){if(pending){pending=false;keyApi(btn,'short');}},400);}lastUp=now;}
-  function cancel(){clearTimeout(t1);clearTimeout(t2);el.classList.remove('down');pending=false;}
-  el.addEventListener('mousedown',start);el.addEventListener('touchstart',start,{passive:false});el.addEventListener('mouseup',end);el.addEventListener('touchend',end);el.addEventListener('mouseleave',cancel);el.addEventListener('touchcancel',cancel);
+  var t1=0,t2=0,longFired=false,lastUp=0,pending=false,pressed=false;
+  function start(e){if(e.pointerType==='mouse'&&e.button!==0)return;pressed=true;longFired=false;el.classList.add('down');t1=setTimeout(function(){longFired=true;keyApi(btn,'long')},800);}
+  function end(){if(!pressed)return;pressed=false;el.classList.remove('down');clearTimeout(t1);if(longFired)return;var now=Date.now();if(now-lastUp<400){pending=false;clearTimeout(t2);keyApi(btn,'double');}else{pending=true;clearTimeout(t2);t2=setTimeout(function(){if(pending){pending=false;keyApi(btn,'short');}},400);}lastUp=now;}
+  function cancel(){pressed=false;clearTimeout(t1);clearTimeout(t2);el.classList.remove('down');pending=false;}
+  el.addEventListener('pointerdown',start);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',cancel);el.addEventListener('pointerleave',cancel);
+  el.addEventListener('contextmenu',function(e){e.preventDefault()});  // 长按不弹系统菜单
 }
 /* ---------- 启动 ---------- */
 function start(){tick();setInterval(function(){if(!document.hidden)tick();},500);loadSch();loadBoil();loadLog();startMirror();bindSimKey(wk1,1);bindSimKey(wk2,2);loadCfg();paint(lv);}  // 页面在后台时不轮询，多开网页零开销
