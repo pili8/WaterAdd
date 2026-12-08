@@ -8,11 +8,13 @@ ESP8266（D1 mini / ESP-12E）控制的饮水机：舵机按压水龙头/水壶�
 - `docs/principles.md` —— 安全原则、EEPROM 地址表、静音体系、Ticker 规范
 - `docs/architecture.md` —— 模块与定时器架构
 
-## 编译 / 烧录（一条命令）
+## 编译 / 烧录
 ```
-python tools/ota_flash.py --build        # 编译 + OTA 上传 + 等重启 + 验证
-python tools/ota_flash.py --scan         # 找设备（默认 IP 192.168.8.143）
+python tools/ota_flash.py              # 只编译（默认）——体积/内存检查
+python tools/ota_flash.py --flash      # 编译 + OTA 上传 + 等重启 + 验证
+python tools/ota_flash.py --scan       # 找设备（默认 IP 192.168.8.143）
 ```
+- **默认只编译，不烧录。只有用户明确说"烧录"才执行 `--flash`。**（用户要求）
 - 只用 `arduino-cli`（路径见 docs/flashing.md）编译到 `build/cli/`；**不要**用 `build/debug/`（Arduino IDE 的过期产物）。
 - OTA 握手走 UDP 8266，设备反向连电脑；**TCP 8266 不监听是正常的**，别用它判断 OTA 是否可用。
 - 密码只从 `config.h` 读，不打印、不进命令行。
@@ -40,5 +42,8 @@ python tools/ota_flash.py --scan         # 找设备（默认 IP 192.168.8.143�
 - 页面脚本可用 Node 做冒烟测试（从 web.ino 抽 `<script>`，用假 fetch/DOM 跑），改完一定要跑。
 
 ## 工具
-- `tools/ota_flash.py` 一键 OTA；`tools/espota.py` 修过的 espota（绑定 LAN IP）。
+- `tools/ota_flash.py` 编译 / OTA（默认只编译，`--flash` 才烧）；`tools/espota.py` 修过的 espota（绑定 LAN IP）。
 - `build/` 被 gitignore：放编译产物、预览、临时脚本。
+
+## 已知问题（用户要求先记录、未授权不要修）
+- 2026-12-08 用户实测：网页端 OLED 镜像"感觉没有对齐"（OLED 实物正常）。最可能原因：u8g2 显存按 SSD1306 页格式、**LSB = 顶部行**，而 `web.ino` 的 `drawOLED()` 用 `bit = 7 - (y & 7)`（按 MSB = 顶部解析）→ 每 8 行带内上下翻转，文字看起来错位。修法：`bit = y & 7`。次要可能：canvas 256px 被缩到 238px 非整数倍，像素块大小不均。

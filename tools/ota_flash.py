@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-Water Add 一键 OTA 烧录（ESP8266 / D1 mini）
+Water Add 编译 / OTA 烧录（ESP8266 / D1 mini）
+
+规则：**默认只编译，不烧录。** 只有明确加 --flash 才会 OTA（用户要求："我让你烧录的时候才烧"）。
 
 用法（在项目根目录执行）：
-  python tools/ota_flash.py                      # 烧 build/cli/WaterAdd.ino.bin 到默认设备 192.168.8.143
-  python tools/ota_flash.py -i 192.168.8.143     # 指定设备 IP
-  python tools/ota_flash.py --build              # 先用 arduino-cli 编译，再烧
-  python tools/ota_flash.py --scan               # 只找设备（按网页标题 Water Add），不烧
+  python tools/ota_flash.py                      # 只编译（打印体积/内存检查），不烧
+  python tools/ota_flash.py --flash              # 编译 + OTA 上传 + 等重启 + 验证
+  python tools/ota_flash.py --flash -i 192.168.8.143   # 指定设备 IP
+  python tools/ota_flash.py --scan               # 只找设备（按网页标题 Water Add），不编译不烧
 
 要点（都是实际踩过的坑）：
   1. ESP8266 的 ArduinoOTA 用 UDP 8266 收握手，设备再主动 TCP 连回电脑。
@@ -124,12 +126,13 @@ def verify(ip, pw):
 
 
 def main():
-    ap = argparse.ArgumentParser(description='Water Add OTA 烧录')
+    ap = argparse.ArgumentParser(description='Water Add 编译 / OTA 烧录（默认只编译，--flash 才烧）')
     ap.add_argument('-i', '--ip', default=DEFAULT_IP, help=f'设备 IP（默认 {DEFAULT_IP}）')
     ap.add_argument('-I', '--host', default=None, help='电脑局域网 IP（默认自动，Tailscale 环境下会选 192.168.8.20）')
     ap.add_argument('-f', '--file', default=BIN, help='固件 bin（默认 build/cli/WaterAdd.ino.bin）')
-    ap.add_argument('--scan', action='store_true', help='只找设备，不烧录')
-    ap.add_argument('--build', action='store_true', help='先编译再烧')
+    ap.add_argument('--scan', action='store_true', help='只找设备，不编译不烧')
+    ap.add_argument('--build', action='store_true', help='已废弃：默认总会编译（保留兼容）')
+    ap.add_argument('--flash', action='store_true', help='编译后执行 OTA 烧录（不加则只编译）')
     a = ap.parse_args()
     host = lan_ip(a.ip, a.host)
     print(f'电脑局域网 IP：{host}   设备：{a.ip}')
@@ -137,10 +140,10 @@ def main():
         for ip, ver, n in scan(host, a.ip):
             print(f'  找到 {ip}  {ver}  页面 {n} 字节')
         return
-    if a.build:
-        build()
-    if not os.path.exists(a.file):
-        sys.exit(f'找不到固件 {a.file}，先 --build')
+    build()
+    if not a.flash:
+        print(f'>> 已编译，未烧录：{a.file}  {os.path.getsize(a.file)} 字节\n   要烧录请加 --flash')
+        return
     age = int(time.time() - os.path.getmtime(a.file))
     print(f'固件：{a.file}  {os.path.getsize(a.file)} 字节  （{age} 秒前编译）')
     if age > 6 * 3600:

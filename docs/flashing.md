@@ -1,6 +1,7 @@
 # 编译与烧录指南（Water Add / ESP8266 D1 mini）
 
-> 一句话：`python tools/ota_flash.py --build` —— 编译、找设备、OTA 上传、等重启、验证，一条命令完成。
+> 默认**只编译**：`python tools/ota_flash.py`
+> 用户明确要求烧录时：`python tools/ota_flash.py --flash`（编译 + OTA 上传 + 等重启 + 验证）
 > 下面是原理和踩过的坑，遇到问题再看。
 
 ## 1. 环境
@@ -35,9 +36,9 @@ arduino-cli compile --fqbn esp8266:esp8266:d1_mini --build-path build\cli --warn
 ## 3. OTA 烧录（首选）
 
 ```
-python tools/ota_flash.py                 # 烧 build/cli/WaterAdd.ino.bin
-python tools/ota_flash.py --build         # 先编译再烧
-python tools/ota_flash.py -i 192.168.8.x  # 设备 IP 变了
+python tools/ota_flash.py                 # 只编译（默认），不烧
+python tools/ota_flash.py --flash         # 编译 + OTA 上传 + 等重启 + 验证
+python tools/ota_flash.py --flash -i 192.168.8.x  # 设备 IP 变了
 python tools/ota_flash.py --scan          # 只找设备
 ```
 

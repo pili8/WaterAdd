@@ -79,10 +79,12 @@
 
 ## 编译与烧录
 
-一条命令完成编译 + OTA 上传 + 等重启 + 验证：
+默认**只编译不烧录**；加 `--flash` 才会 OTA（编译 + 上传 + 等重启 + 验证）：
 
 ```
-python tools/ota_flash.py --build
+python tools/ota_flash.py            # 只编译，打印体积/内存检查
+python tools/ota_flash.py --flash    # OTA 烧录
+python tools/ota_flash.py --scan     # 找设备
 ```
 
 - 密码自动从 `config.h` 读，不要写进命令行。

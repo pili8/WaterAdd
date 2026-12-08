@@ -312,8 +312,12 @@ function cmd(h){api('/cmd?level='+lv.value+'&heat='+h).then(function(r){return r
 var pendH=-1;
 function cmdConfirm(){if(pendH<0)return;var h=pendH;pendH=-1;api('/cmd?level='+lv.value+'&heat='+h+'&confirm=1').then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
 function stp(){api('/stop').then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
-function go(a){a=Math.min(180,Math.max(0,Math.round(+a||0)));cur=a;deg.textContent=a+'°';ang.value=a;paint(ang);api('/set?a='+a).then(function(r){if(r.status==409)return r.text().then(function(s){toast(s,false)})}).catch(function(){});}
+/* 手动舵机：拖动时节流（120ms 发一次）+ 串行（上一个请求未返回不发下一个，避免乱序乱跳）+ 松手立即发最终值 */
+var setBusy=false,setPend=false,setT=0;
+function go(a){a=Math.min(180,Math.max(0,Math.round(+a||0)));cur=a;deg.textContent=a+'°';ang.value=a;paint(ang);clearTimeout(setT);setT=setTimeout(sendSet,120);}
+function sendSet(){clearTimeout(setT);if(setBusy){setPend=true;return}setBusy=true;api('/set?a='+cur).then(function(r){if(r.status==409)return r.text().then(function(s){toast(s,false)})}).catch(function(){}).then(function(){setBusy=false;if(setPend){setPend=false;sendSet()}});}
 function rel(d){go(cur+d);}
+ang.addEventListener('change',sendSet);
 function keyApi(btn,act){api('/key?btn='+btn+'&act='+act).then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
 /* ---------- 设定：/setcnt /night /mute /schedule /setlevel /setservo /setmaxwater ---------- */
 function setcnt(v){api('/setcnt?m='+v).then(function(r){return r.text()}).then(function(s){toast(s);cntUI(v)}).catch(function(){toast('网络错误',false)});}
