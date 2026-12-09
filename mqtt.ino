@@ -3,7 +3,7 @@
 //
 //  主题 waterAdd002（灯泡型，昵称「饮水机」）：亮度 = 烧水量百分比
 //    off        → 停止（舵机立刻抬起，同短按按键）
-//    on         → 云端默认档（cloud_level，网页「按键默认档位」行可设，默认 8），模式见下
+//    on         → 「默认档位」（default_level，网页「按键默认档位」行可设，默认 8，与语音"开始自动烧水"共用），模式见下
 //    on#亮度值  → 按百分比执行（灯泡型标准格式，APP 亮度条/小爱/米家都用它；也兼容纯数字 1~100），
 //                 模式由网页「云端百分比命令」决定
 //                 （yun_pct_heat 云端命令模式：0=只放水，1=放水+加热；对 on 同样生效）
@@ -92,7 +92,7 @@ void bemfa_callback(char *topic, byte *payload, unsigned int length)  // 收到�
   }
   int level = 0;
   if (msg == "on") {
-    level = cloud_level;  // 「打开饮水机」= 云端默认档
+    level = default_level;  // 「打开饮水机」= 默认档位
   } else {
     int pct = 0;
     if (msg.startsWith("on#")) {

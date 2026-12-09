@@ -320,8 +320,8 @@ void RX_su() {  // 串口语音接收（逐字节对齐帧头：丢字节后可�
         case 0x00:  // 语音停止
           dzji_up(2);
           break;
-        case 0x01:  // 开始自动烧水
-          request_op(uvww_gcdh - 1, 1, false);
+        case 0x01:  // 开始自动烧水 → 「默认档位」接水+加热
+          request_op(default_level, 1, false);
           break;
         case 0x02:  // 少烧一点水
           request_op(uvww_didh, 1, false);
@@ -369,12 +369,12 @@ void RX_su() {  // 串口语音接收（逐字节对齐帧头：丢字节后可�
           request_op(9, 1, false);
           break;
 
-        case 0x31:          // 开始接水|开始自动放水|放水|冷水
-          request_op(uvww_gcdh + 1, 0, false);  // 水位1~10，是否加热01
+        case 0x31:          // 开始接水|开始自动放水|放水|冷水 → 「默认档位」只放水
+          request_op(default_level, 0, false);
           break;
 
-        case 0x32:          // 放一点水
-          request_op(uvww_didh + 1, 0, false);  // 水位1~10，是否加热01
+        case 0x32:          // 放一点水 → 低档只放水
+          request_op(uvww_didh, 0, false);
           break;
 
         case 0x33:           // 放一壶水|一壶冷水

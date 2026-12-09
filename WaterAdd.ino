@@ -40,7 +40,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.8.10"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.8.11"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -90,7 +90,7 @@ bool boiled = false;     // 壶里的水是否烧开过（时钟提示"水已烧
 int uvww_max = 36;    // 水位最大值（10档=100%的总放水秒数，EEPROM 地址10，默认36）
 int uvww_didh = 4;                                // 水位低档 ，百分比，最大10档
 int uvww_gcdh = 8;                                // 水位高档 ，百分比，最大10档
-int cloud_level = 8;                              // 云端「打开饮水机」的默认档位（EEPROM 地址11，1~10，默认8；网页「按键默认档位」行可设）
+int default_level = 8;                           // 「默认档位」（EEPROM 地址11，1~10，默认8）：语音"开始自动烧水/开始接水"、云端"打开饮水机"都用它；网页「按键默认档位」行可设
 int uvww_s = (uvww_didh * uvww_max + 5) / 10;  // 将水位档位映射到实际时间（四舍五入，避免截断）
 
 // 加热检测成功后的统一入口：设标志 → 播报 → 分流（只加热抬起 / 接水+加热继续）
@@ -348,6 +348,7 @@ unsigned long confirm_until = 0; int confirm_lv = 0, confirm_heat = -1;  // "可
 
 int request_op(int level, int heat, bool confirmed)  // 返回 0=已开始，1=被拒绝（确定有水/无水壶），2=已提示、等待 10 秒内再次确认
 {
+  level = constrain(level, 1, 10);  // 统一钳位：任何入口都不可能越界到 0 或 11 档
   if (yzuv == 1 && heat != 2 && !confirmed) {
     if (!(confirm_heat == heat && confirm_lv == level && millis() < confirm_until)) {
       confirm_lv = level; confirm_heat = heat; confirm_until = millis() + 10000UL;
@@ -563,9 +564,9 @@ void setup() {
   if (eep_didh >= 1 && eep_didh <= 10) uvww_didh = eep_didh;
   if (eep_gcdh >= 1 && eep_gcdh <= 10 && eep_gcdh > uvww_didh) uvww_gcdh = eep_gcdh;
 
-  // 云端「打开」默认档位（EEPROM 11，1~10，默认 8；无效值保持默认）
-  int eep_cloud = EEPROM.read(11);
-  if (eep_cloud >= 1 && eep_cloud <= 10) cloud_level = eep_cloud;
+  // 「默认档位」（EEPROM 11，1~10，默认 8；无效值保持默认）
+  int eep_default = EEPROM.read(11);
+  if (eep_default >= 1 && eep_default <= 10) default_level = eep_default;
 
   // 总放水时间（EEPROM 10=uvww_max，10~120秒）
   int eep_maxwater = EEPROM.read(10);
