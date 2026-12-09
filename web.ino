@@ -77,6 +77,13 @@ body.dark #icoMoon{display:block}
 .mst.on svg path{fill:var(--ac);stroke:var(--ac)}
 .mst svg .k-hd,.mst svg .k-lid{fill:none;stroke-width:2.2;stroke-linecap:round}  /* 水壶把手/壶盖是开放路径：点亮时只描边，不填充成一坨 */
 .mst.on .v{color:var(--ac)}
+/* 状态提示行：三个格子下方通栏，同一时刻只显示一条（含义 + 下一步）；没有要说的整行隐藏。操作中/故障走顶部条，不在这里 */
+.note{display:none;align-items:center;gap:8px;width:100%;margin:9px 0 0;padding:9px 12px;border-radius:8px;font-size:.8em;font-weight:600;line-height:1.4;white-space:nowrap}
+.note.show{display:flex}
+.note.ok{background:var(--gs);color:var(--grn)}
+.note.info{background:var(--ws);color:var(--warn)}
+.note.warn{background:var(--rs);color:var(--red)}
+.note .nic{flex:0 0 auto}
 .subttl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.8em;color:var(--txt2);margin-bottom:8px;font-weight:600}
 .subttl span{color:var(--txt3);font-weight:400;text-align:right}
 .keyrow{display:flex;gap:12px;justify-content:center;align-items:center}
@@ -215,6 +222,7 @@ input[type=number]:focus{border-color:var(--blue)}
 <div class="st mst" id="g_kettle" style="--ac:var(--grn)"><svg viewBox="0 0 24 24"><g transform="translate(-1.1 -1.0) scale(1.09)"><path class="k-body" d="M4 7.4c0-.9.7-1.6 1.6-1.6h9.8c.9 0 1.6.7 1.6 1.6v7c0 3.1-2.5 5.6-5.6 5.6h-1.8C6.5 20 4 17.5 4 14.4z"/><path class="k-hd" d="M17.4 10.2h1.2c1.6 0 2.8 1.2 2.8 2.8s-1.2 2.8-2.8 2.8h-1.2"/><path class="k-lid" d="M9 4.4h4"/></g></svg><div class="mw"><div class="v" id="v_kettle">--</div><div class="l">水壶</div></div></div>
 <div class="st mst" id="g_yzuv" style="--ac:var(--blue)"><svg viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg><div class="mw"><div class="v" id="v_yzuv">--</div><div class="l">壶中水</div></div></div>
 </div>
+<div class="note" id="note"><span class="nic" id="noteIco">✓</span><span id="noteTxt"></span></div>
 </div>
 
 <!-- 取水烧水 -->
@@ -363,7 +371,9 @@ function bar(j){
   tbDot.style.background=j.heat?'var(--red)':(ph=='press'?'var(--warn)':'var(--blue)');
 }
 function spClick(){if(tbBtn.textContent=='知道了'){faultAck=true;topbar.classList.remove('show')}else stp();}
-var stFail=0;
+var stFail=0,prevPhase='';
+/* 状态提示行：优先级 水已烧好 > 可能有水 > 水壶不在 */
+function renderNote(j){var t='',c='';if(j.yzuv==2&&j.boiled){t='水已烧好，记得喝';c='ok'}else if(j.yzuv==1){t='壶中可能有水，再接水会先提醒';c='info'}else if(j.kettle===0){t='没检测到水壶，请放回';c='warn'}if(!t){note.className='note';return}note.className='note show '+c;noteIco.textContent=c==='ok'?'✓':(c==='info'?'💧':'🫖');noteTxt.textContent=t}
 function tick(){api('/state').then(function(r){return r.json()}).then(function(j){
   stFail=0;live.classList.remove('off');liveTxt.textContent='在线';
   g_heat.classList.toggle('on',!!j.heat);v_heat.textContent=j.heat?'加热中':'待机';
@@ -373,6 +383,7 @@ function tick(){api('/state').then(function(r){return r.json()}).then(function(j
   if(typeof j.beep_muted!=='undefined')sw_beep.className='sbtn'+(j.beep_muted?'':' on');
   if(j.servo!==undefined){var a=Math.max(0,Math.min(180,+j.servo||0));svDeg.textContent=a;var rad=(a-90)*Math.PI/180;svArm.setAttribute('x2',(28+19*Math.cos(rad)).toFixed(1));svArm.setAttribute('y2',(28+19*Math.sin(rad)).toFixed(1));}
   if(j.phase!==undefined)bar(j);
+  if(j.yzuv!==undefined){renderNote(j);if(prevPhase==='boil'&&!j.phase&&j.boiled)toast('✓ 烧水完成');prevPhase=j.phase||'';}  // 亲眼看到烧水结束才弹一次
   if(j.heap!==undefined)heapK.textContent=Math.round(j.heap/1024);
 }).catch(function(){if(++stFail>=4){live.classList.add('off');liveTxt.textContent='离线'}});}  // 连续 2 秒拿不到状态 → 顶部显示离线
 
