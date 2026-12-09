@@ -116,52 +116,36 @@ void attachLongPressStop12() {
 }
 
 
-//=========================雷达（GPIO13，极性自适应）=========================================
-// 旧版用 OneButton(13, 高有效)：这个模块实际是"平时高、有人低"，所以只有开机/人走开瞬间误触发一次。
-// 现在直接采样：电平离开"无人电平"并持续 >=150ms = 有人 -> radar_trigger()。
-void radar_trigger() {
-  if (op_busy()) return;  // 操作进行中，雷达不干扰（完成提醒响铃中仍可亮屏看时钟）
-  radar_log();            // 有人经过 -> 记一笔（独立模块：60 秒门限、NTP 无效不记）
-  if (yzuv == 2 && lwda == 1) {  // 确定有水（烧好过）+ 允许雷达 -> 先显示喝水提醒图标 8 秒
+//=========================按键KEY13，雷达（与旧版机制一致：高有效，长按开始）=========================================
+// 模块平时低电平、检测到人输出高电平（持续约 2 秒）。OneButton 默认 pressTicks=800ms：高电平持续 0.8 秒才算一次触发；
+// 人一直在面前活动时电平保持高、不会重复触发，离开再回来才会——这是旧版一直正常的行为，不要改。
+// 相比旧版只多了两点：亮时钟（任何水状态）、记一笔雷达日志；以及开机 10 秒内忽略模块上电脉冲。
+void attachLongPressStart13() {
+  if (millis() < 10000) return;  // 开机 10 秒内：雷达模块上电会输出一段高电平，不算有人（原来每次开机/烧录后都会多记一条）
+  if (op_busy()) return;         // 操作进行中，雷达不干扰（完成提醒响铃中仍可亮屏看时钟）
+  radar_edges++;
+  radar_log();                   // 有人经过 → 记一笔（独立模块：60 秒门限、NTP 无效不记）
+  if (yzuv == 2 && lwda == 1) {  // 确定有水（烧好过）+ 允许雷达 → 先显示喝水提醒图标 8 秒
     OLED(10, 8000);
     lwda = 0;
     tixk(20, 50, 50, 0, false);  // 20 秒后重新允许雷达（num=0 不响铃）
-    OLED_ticker.once_ms_scheduled(8000, []() {  // 8 秒后图标结束 -> 显示时间（冷却检查在 showClock 里）
+    OLED_ticker.once_ms_scheduled(8000, []() {  // 8 秒后图标结束 → 显示时间（冷却检查在 showClock 里）
       showClock(true);
     });
   } else {
-    // 其余情况（没水，或有水但提醒图标已显示过）-> 直接显示时间（顶上按水状态提示），带冷却检查
+    // 其余情况（没水，或有水但提醒图标已显示过）→ 直接显示时间（顶上按水状态提示），带冷却检查
     showClock(true);
   }
 }
 
-void radar_tick() {  // 每轮 loop 调用
-  int lvl = digitalRead(13);
-  unsigned long ms = millis();
-  if (ms < 10000) {               // 上电稳定期：3~10 秒采样学习"无人电平"；期间不触发
-    if (ms >= 3000) radar_idle = lvl;
-    radar_active = 0;
-    return;
-  }
-  if (radar_idle < 0) radar_idle = lvl;
-  int act = (lvl != radar_idle);
-  if (act && !radar_active) { radar_active_since = ms; radar_fired = false; }
-  if (act && !radar_fired && ms - radar_active_since >= 150) {  // 持续 150ms 才算，滤掉毛刺
-    radar_fired = true;
-    radar_edges++;
-    radar_trigger();
-  }
-  if (act && ms - radar_active_since > 180000UL) {  // "有人"连续 3 分钟：极性学反了（开机时有人），自动纠正
-    radar_idle = lvl;
-    act = 0;
-    radar_fired = false;
-  }
-  radar_active = act;
+//长按结束
+void attachLongPressStop13() {
 }
 
 void KEY_OneButton() {
   KEY12.setDebounceTicks(800);  // 接近开关电平消抖，滤掉绝大多数抖动
   KEY12.setPressTicks(500);     // 长按阈值，水壶场景无单击/双击，可以小一点
+  // KEY13（雷达）保持 OneButton 默认阈值（去抖 50ms / 长按 800ms）——与旧版一致，实测可靠
 
   KEY1.attachClick(attachKEY1);
   KEY1.attachDoubleClick(attachDoubleClickKEY1);
@@ -174,6 +158,8 @@ void KEY_OneButton() {
 
   KEY12.attachLongPressStart(attachLongPressStart12);
   KEY12.attachLongPressStop(attachLongPressStop12);
+  KEY13.attachLongPressStart(attachLongPressStart13);
+  KEY13.attachLongPressStop(attachLongPressStop13);
 }
 
 

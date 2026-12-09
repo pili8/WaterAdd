@@ -426,7 +426,7 @@ function tick(){api('/state').then(function(r){return r.json()}).then(function(j
   if(j.phase!==undefined)bar(j);
   if(j.yzuv!==undefined){renderNote(j);if(prevPhase==='boil'&&!j.phase&&j.boiled)toast('✓ 烧水完成');prevPhase=j.phase||'';}  // 亲眼看到烧水结束才弹一次
   if(j.heap!==undefined){var used=Math.max(0,81920-j.heap),mp=Math.round(used/81920*100);memTxt.textContent='已用 '+Math.round(used/1024)+' KB / 80 KB · 剩余 '+Math.round(j.heap/1024)+' KB（'+(100-mp)+'%）';memBar.style.width=mp+'%';memBar.style.background=mp>85?'var(--red)':(mp>70?'var(--warn)':'var(--grn)');}
-  if(j.rd!==undefined){rdTxt.textContent='检测：'+(j.rd?'有人':'无人')+' · 开机以来触发 '+(j.re||0)+' 次';rdTxt.style.color=j.rd?'var(--grn)':'var(--txt3)';}  /* 雷达测试：对着它挥手，信号应变成高、次数增加 */
+  if(j.rd!==undefined){rdTxt.textContent='原始电平 '+(j.rd?'高（有人）':'低（无人）')+' · 开机以来触发 '+(j.re||0)+' 次';rdTxt.style.color=j.rd?'var(--grn)':'var(--txt3)';}  /* 雷达测试：对着它挥手，信号应变成高、次数增加 */
 }).catch(function(){if(++stFail>=4){live.classList.add('off');liveTxt.textContent='离线'}});}  // 连续 2 秒拿不到状态 → 顶部显示离线
 
 /* ---------- OLED 镜像：拉取显存 → 逐像素绘制（2 倍分辨率） ---------- */
@@ -555,7 +555,7 @@ void handleState()  // /state?token=：状态回显，网页每 500ms 轮询（�
            "{\"heat\":%d,\"kettle\":%d,\"yzuv\":%d,\"servo\":%d,\"voice_muted\":%d,\"beep_muted\":%d,"
            "\"phase\":\"%s\",\"op\":\"%s\",\"lv\":%d,\"remain\":%d,\"over\":%d,\"fault\":%d,\"fseq\":%d,\"heap\":%d,\"boiled\":%d,\"rd\":%d,\"re\":%d,\"ver\":\"%s\"}",
            heat, kettle, yzuv, servo_now, voice_muted ? 1 : 0, beep_muted ? 1 : 0,
-           phase, cur_op.c_str(), cur_op_level, remain, over, fault, fault_seq, (int)ESP.getFreeHeap(), boiled ? 1 : 0, radar_active, radar_edges, FW_VERSION);
+           phase, cur_op.c_str(), cur_op_level, remain, over, fault, fault_seq, (int)ESP.getFreeHeap(), boiled ? 1 : 0, radar_raw, radar_edges, FW_VERSION);
   web_server.send(200, "application/json", buf);
 }
 
