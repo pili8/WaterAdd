@@ -163,10 +163,12 @@ def main():
     last = [l for l in out.splitlines() if l.strip()][-3:]
     for l in last:
         print('  ', l.strip()[:160])
-    if r.returncode != 0 or 'Result: OK' not in out:
+    if r.returncode != 0 or ('Result: OK' not in out and '100% Done' not in out):
         if 'No Answer' in out:
             sys.exit('   设备没有回应 OTA 握手：它上面没有运行 OTA 服务（老固件开机 45 秒内没连上 WiFi）。断电重上电后重试；v4.8.1+ 不再有此问题。')
         sys.exit(f'   烧录失败（exit {r.returncode}）')
+    if 'Result: OK' not in out:
+        print('   上传已到 100%（设备未回显 Result 行），以后续验证为准')
     print(f'   上传完成，用时 {time.time() - t0:.0f} 秒')
     ok = verify(a.ip, pw)
     sys.exit(0 if ok else 2)

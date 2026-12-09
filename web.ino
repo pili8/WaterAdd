@@ -368,7 +368,8 @@ function schMode(m){schModeVal=m;sch_off.className='sg'+(m==0?' act':'');sch_dai
 function loadSch(){api('/schedule').then(function(r){return r.json()}).then(function(j){if(j.h>=0){sch_time.value=(j.h<10?'0':'')+j.h+':'+(j.m<10?'0':'')+j.m;schModeVal=j.once?2:1}else schModeVal=0;sch_off.className='sg'+(schModeVal==0?' act':'');sch_daily.className='sg'+(schModeVal==1?' act':'');sch_once.className='sg'+(schModeVal==2?' act':'')}).catch(function(){});}
 /* ---------- 数据：/boil /log /clearlog /cfg ---------- */
 function loadBoil(){api('/boil').then(function(r){return r.json()}).then(function(j){var rt=j.avg/10;b_avg.textContent=j.avg>0?(rt*UW/60).toFixed(1)+' 分':'--';b_cnt.textContent=j.count;b_ratio.textContent=j.avg>0?rt.toFixed(1):'--';}).catch(function(){});}
-function loadLog(){api('/log').then(function(r){return r.text()}).then(function(s){var _ls=(s||'').split('\n').filter(function(x){return x.trim().length});_ls.reverse();logbox.textContent=_ls.length?_ls.join('\n'):'暂无记录'}).catch(function(){logbox.textContent='加载失败'});}
+/* 使用日志：文件只读末尾 3KB，首行可能是半截残行 → 只保留以 [MM-DD 或 [-- 开头的完整记录行，倒序显示 */
+function loadLog(){api('/log').then(function(r){return r.text()}).then(function(s){var _ls=(s||'').split('\n').filter(function(x){return /^(\[\d\d-\d\d |\[--)/.test(x)});_ls.reverse();logbox.textContent=_ls.length?_ls.join('\n'):'暂无记录'}).catch(function(){logbox.textContent='加载失败'});}
 /* 雷达记录：设备每行 "[MM-DD 周X] HH:MM"（按时间顺序），这里按天聚合、倒序显示，并统计近 7 天 24 小时分布 */
 function loadRadar(){api('/radar').then(function(r){return r.text()}).then(function(s){
   var days={},order=[],h=[],i;for(i=0;i<24;i++)h[i]=0;

@@ -41,6 +41,7 @@ python tools/ota_flash.py --scan       # 找设备（默认 IP 192.168.8.143）
 - 设计预览：`build/ui-preview-v2.html`（含设备模拟器，可直接用浏览器打开看效果）。改页面时两边同步。
 - 接口：`/radar` 返回雷达记录原文（每行 `[MM-DD 周X] HH:MM`，按时间顺序），`/clearradar` 只清雷达；页面 `loadRadar()` 负责按天聚合、统计与 24 小时分布。雷达记录写入在 KEY.ino `attachLongPressStart13()` → `log.ino radar_log()`（60 秒门限、NTP 无效不记、超 16KB 截断）。
 - `/state` 字段：heat kettle yzuv servo voice_muted beep_muted phase op lv remain over fault fseq heap boiled ver。
+- **页面函数大多是单行写法，禁止在行中加 `//` 注释**（会吞掉该行后面的代码；编译能过、页面白屏）。注释写在函数前一行，用 `/* */` 或独立 `//` 行。改完页面必须跑 Node 脚本冒烟测试（`vm.Script` 解析 + 调用）。
 - 页面脚本可用 Node 做冒烟测试（从 web.ino 抽 `<script>`，用假 fetch/DOM 跑），改完一定要跑。
 
 ## 工具
