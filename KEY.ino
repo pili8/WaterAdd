@@ -119,6 +119,7 @@ void attachLongPressStop12() {
 //=========================按键KEY13，雷达=========================================
 //长按开始
 void attachLongPressStart13() {
+  if (millis() < 10000) return;  // 开机 10 秒内：雷达模块上电会输出一段高电平，不算有人（原来每次开机/烧录后都会多记一条）
   if (op_busy()) return;  // 操作进行中，雷达不干扰（完成提醒响铃中仍可亮屏看时钟）
   radar_log();  // 有人经过 → 记一笔（独立模块：60 秒门限、NTP 无效不记）
   // 统一走 showClock：三层防闪（续命+冷却+按键豁免）
@@ -131,8 +132,8 @@ void attachLongPressStart13() {
     OLED_ticker.once_ms_scheduled(8000, []() {
       showClock(true);
     });
-  } else if (yzuv == 0) {
-    // 没水 → 直接显示时间（带冷却检查）
+  } else {
+    // 其余情况（没水，或有水但提醒图标已显示过）→ 直接显示时间（顶上按水状态提示），带冷却检查
     showClock(true);
   }
 }

@@ -40,7 +40,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.8.15"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.8.16"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -91,6 +91,7 @@ bool boiled = false;     // 壶里的水是否烧开过（时钟提示"水已烧
 int uvww_max = 36;    // 水位最大值（10档=100%的总放水秒数，EEPROM 地址10，默认36）
 int uvww_didh = 4;                                // 水位低档 ，百分比，最大10档
 int uvww_gcdh = 8;                                // 水位高档 ，百分比，最大10档
+int radar_prev = 0, radar_edges = 0;           // 雷达 KEY13 上次电平 / 开机以来上升沿次数（诊断用）
 int default_level = 8;                           // 「默认档位」（EEPROM 地址11，1~10，默认8）：语音"开始自动烧水/开始接水"、云端"打开饮水机"都用它；网页「按键默认档位」行可设
 int uvww_s = (uvww_didh * uvww_max + 5) / 10;  // 将水位档位映射到实际时间（四舍五入，避免截断）
 
@@ -186,7 +187,7 @@ int dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=接水+加热�
         u8g2.setCursor(0, 63);
         u8g2.println(String(uvww) + "0%");
         u8g2.sendBuffer();
-        OLED_ticker.once_ms_scheduled(1000, []() {  // 1 秒后转入加热图标（若仍在按压/甩）
+        OLED_ticker.once_ms_scheduled(2000, []() {  // 2 秒后转入加热图标（若仍在按压/甩）；用户反馈 1 秒太短
           if (jxre_ticker.active() || drop_ticker.active()) OLED(6, 0);
         });
       } else {
@@ -591,6 +592,7 @@ void loop() {
   KEY1.tick();
   KEY12.tick();
   KEY13.tick();
+  { int _rd = digitalRead(13); if (_rd && !radar_prev) radar_edges++; radar_prev = _rd; }  // 雷达原始电平采样：上升沿计数（网页调试卡实时显示，用于判断雷达硬件好坏）
   RX_su();              //串口接受
   if (!ota_ready && WiFi.status() == WL_CONNECTED) {  // 开机 45 秒内没连上 WiFi 的补启动：连上后再开 OTA，否则永远只能 USB 烧录
     ArduinoOTA.setHostname("Water Add");
