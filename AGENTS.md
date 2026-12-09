@@ -39,6 +39,7 @@ python tools/ota_flash.py --scan       # 找设备（默认 IP 192.168.8.143）
 ## 网页
 - 固件页面在 `web.ino` 的 `DEBUG_PAGE`（PROGMEM 原始字符串，定界符 `R"=====(` / `)=====";`）。
 - 设计预览：`build/ui-preview-v2.html`（含设备模拟器，可直接用浏览器打开看效果）。改页面时两边同步。
+- 接口：`/radar` 返回雷达记录原文（每行 `[MM-DD 周X] HH:MM`，按时间顺序），`/clearradar` 只清雷达；页面 `loadRadar()` 负责按天聚合、统计与 24 小时分布。雷达记录写入在 KEY.ino `attachLongPressStart13()` → `log.ino radar_log()`（60 秒门限、NTP 无效不记、超 16KB 截断）。
 - `/state` 字段：heat kettle yzuv servo voice_muted beep_muted phase op lv remain over fault fseq heap boiled ver。
 - 页面脚本可用 Node 做冒烟测试（从 web.ino 抽 `<script>`，用假 fetch/DOM 跑），改完一定要跑。
 
@@ -48,5 +49,6 @@ python tools/ota_flash.py --scan       # 找设备（默认 IP 192.168.8.143）
 
 ## 已知问题（用户要求先记录、未授权不要修）
 - （已修，待烧录验证）2026-12-08 用户实测：网页端 OLED 镜像"没有对齐"——u8g2 显存按 SSD1306 页格式、**LSB = 顶部行**，`drawOLED()` 原按 MSB 解析导致每 8 行带内翻转。已改为 `bit = y & 7`。
+- 记录格式约定：方括号 = 标题（日期/时间，`MM-DD 周X HH:MM`，单字星期，不写年份），方括号后 = 正文。例：`[12-06 日 20:38] 接水+加热 4档 → 完成`、`[12-09 三] 7 次 07:12 07:45`。页面上的卡片叫「烧水记录」（原数据记录），「雷达记录」是独立模块（独立文件、独立清除）。
 - 页面约定：顶部吸顶条只用于"操作进行中"和"持续加热故障"（需要随时按停止的重要提示）；"烧水完成/可能有水/水壶不在"这类状态走「实时状态」卡三格下方的状态提示行（同一时刻一条，通栏），瞬时事件走底部 2.2 秒 toast。
 - 页面交互约定（2026-12-08 用户反馈后改）：吸顶条出现时页面下推 64px 不遮挡；提示条抬高到手机浏览器工具栏之上且用卡片配色；KEY 模拟键用 Pointer 事件 + `touch-action:pan-y`，滑动不误触、取消后松手忽略。

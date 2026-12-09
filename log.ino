@@ -100,28 +100,60 @@ void log_event(const String &text) {
   if (f) {
     f.println(line);
     f.close();
-
-    // 超过 25KB 截断保留后半段：流式复制（256B 缓冲），避免 12KB 一次性分配
-    File f2 = LittleFS.open("/log.txt", "r");
-    if (f2 && f2.size() > 25600) {
-      f2.seek(f2.size() - 12800);
-      File f3 = LittleFS.open("/log.tmp", "w");
-      if (f3) {
-        uint8_t buf[256];
-        while (f2.available()) {
-          size_t n = f2.read(buf, sizeof(buf));
-          if (n == 0) break;
-          f3.write(buf, n);
-        }
-        f3.close();
-      }
-      f2.close();
-      LittleFS.remove("/log.txt");
-      LittleFS.rename("/log.tmp", "/log.txt");
-    } else if (f2) {
-      f2.close();
-    }
+    if (f.size() > 25600) truncate_keep_half("/log.txt", 12800);  // 超过 25KB 截断保留后半段
   }
+}
+
+// 文本日志截断：流式复制后半段（256B 缓冲），避免一次性分配大内存
+void truncate_keep_half(const char *path, size_t keep) {
+  File f2 = LittleFS.open(path, "r");
+  if (!f2) return;
+  if (f2.size() > keep * 2) f2.seek(f2.size() - keep); else { f2.close(); return; }
+  File f3 = LittleFS.open("/log.tmp", "w");
+  if (f3) {
+    uint8_t buf[256];
+    while (f2.available()) {
+      size_t n = f2.read(buf, sizeof(buf));
+      if (n == 0) break;
+      f3.write(buf, n);
+    }
+    f3.close();
+  }
+  f2.close();
+  LittleFS.remove(path);
+  LittleFS.rename("/log.tmp", path);
+}
+
+// ===== 雷达记录（独立模块）：每次有人经过追加一行 "[MM-DD 周X] HH:MM" 到 /radar.txt =====
+// 规则：60 秒内重复触发只记一次；NTP 无效不记；操作进行中雷达本身已忽略；超 16KB 截断保留后半段。与 /log.txt、/boil.dat 完全独立。
+unsigned long radar_last_ms = 0;
+
+void radar_log() {
+  if (!ntp_is_valid()) return;
+  if (radar_last_ms != 0 && millis() - radar_last_ms < 60000UL) return;
+  radar_last_ms = millis();
+  if (!fs_ready) return;
+  File f = LittleFS.open("/radar.txt", "a");
+  if (!f) return;
+  f.print("[" + ntp_date_str() + "] " + ntp_time_str() + "\n");
+  f.close();
+  if (f.size() > 16384) truncate_keep_half("/radar.txt", 8192);
+}
+
+String radar_read() {  // 网页只统计近 7 天 / 最多几十天，最多读末尾 6KB
+  if (!fs_ready) return "文件系统未就绪";
+  File f = LittleFS.open("/radar.txt", "r");
+  if (!f) return "暂无记录";
+  if (f.size() > 6144) f.seek(f.size() - 6144);
+  String s;
+  s.reserve(f.available() + 1);
+  while (f.available()) s += (char)f.read();
+  f.close();
+  return s;
+}
+
+void radar_clear() {
+  if (fs_ready) LittleFS.remove("/radar.txt");
 }
 
 // ===== 读取日志 =====

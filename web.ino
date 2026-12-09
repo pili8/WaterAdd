@@ -169,6 +169,13 @@ input[type=number]:focus{border-color:var(--blue)}
 .fold-bd{display:none;padding-top:8px}
 .fold.open .fold-bd{display:block}
 .fold-tip{text-align:center;color:var(--txt3);font-size:.79em;margin-top:10px}
+/* —— 雷达记录 —— */
+.hrs{display:flex;align-items:flex-end;gap:2px;height:56px;margin:4px 2px 2px}
+.hrs i{flex:1;background:var(--bd2);border-radius:2px 2px 0 0;min-height:2px}
+.hrs i.hot{background:var(--blue)}
+.hrs-x{display:flex;justify-content:space-between;font-size:.62em;color:var(--txt3);margin:0 2px 10px}
+.rlogs{font-family:Menlo,Consolas,monospace;font-size:.78em;color:var(--txt2);line-height:1.9;background:var(--bg);border-radius:6px;padding:10px 12px;max-height:170px;overflow-y:auto;border:1px solid var(--bd)}
+.rlogs b{color:var(--txt)}
 .cf-o{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
 .cf-m{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:24px;width:100%;max-width:320px;text-align:center}
 .cf-m h3{font-size:1.05em;margin-bottom:10px;font-weight:600}
@@ -249,9 +256,9 @@ input[type=number]:focus{border-color:var(--blue)}
 </div>
 </div>
 
-<!-- 数据记录 -->
+<!-- 烧水记录：/boil + /log，格式与 log_complete() 一致 -->
 <div class="sect">
-<div class="sh2" onclick="this.parentElement.classList.toggle('open')"><div class="ic" style="background:var(--gs);color:var(--grn)"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-5"/></svg></div><div class="if"><div class="nm">数据记录</div><div class="ds">烧水统计 · 使用日志</div></div><span class="cv">▾</span></div>
+<div class="sh2" onclick="this.parentElement.classList.toggle('open')"><div class="ic" style="background:var(--gs);color:var(--grn)"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-5"/></svg></div><div class="if"><div class="nm">烧水记录</div><div class="ds">烧水统计 · 使用日志</div></div><span class="cv">▾</span></div>
 <div class="sb">
 <div class="stats">
 <div class="st"><div class="v" id="b_avg">--</div><div class="l">平均耗时</div></div>
@@ -262,6 +269,16 @@ input[type=number]:focus{border-color:var(--blue)}
 <div class="logs" id="logbox">加载中...</div>
 </div>
 </div>
+
+<!-- 雷达记录：独立模块（/radar.txt），不受「清除记录」影响 -->
+<div class="sect">
+<div class="sh2" onclick="this.parentElement.classList.toggle('open')"><div class="ic" style="background:var(--cm);color:var(--txt2)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13"/></svg></div><div class="if"><div class="nm">雷达记录</div><div class="ds">有人经过的时间 · 独立保存</div></div><span class="cv">▾</span></div>
+<div class="sb">
+<div class="stats"><div class="st"><div class="v" id="rToday">--</div><div class="l">今日经过</div></div><div class="st"><div class="v" id="rWeek">--</div><div class="l">近 7 天</div></div><div class="st"><div class="v" id="rDays">--</div><div class="l">保留天数</div></div></div>
+<div class="hrs" id="hrs"></div><div class="hrs-x"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div>
+<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span class="hint">60 秒内重复触发只记一次 · 近 7 天按时段分布</span><button class="lnk" onclick="cfRadar.style.display='flex'">清除雷达记录</button></div>
+<div class="rlogs" id="rlogs">加载中...</div>
+</div></div>
 
 <!-- 设备设定 -->
 <div class="sect">
@@ -306,6 +323,7 @@ input[type=number]:focus{border-color:var(--blue)}
 
 <div class="cf-o" id="cfReset" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>⚠️ 恢复出厂设置</h3><p>舵机角度、按键档位、定时烧水、<br>夜间静音、屏幕样式全部恢复默认<br><br>使用日志和烧水统计不受影响</p><div class="cf-b"><button class="btn" onclick="cfReset.style.display='none'">取消</button><button class="btn bd2" onclick="cfReset.style.display='none';doReset()">确认恢复</button></div></div></div>
 <div class="cf-o" id="cfClear" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>⚠️ 清除所有记录</h3><p>烧水统计和使用日志将被清空<br>烧水预估将重置为默认值 5 分钟</p><div class="cf-b"><button class="btn" onclick="cfClear.style.display='none'">取消</button><button class="btn bd2" onclick="cfClear.style.display='none';doClear()">确认清除</button></div></div></div>
+<div class="cf-o" id="cfRadar" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>📡 清除雷达记录</h3><p>所有经过时间将被清空<br>不影响使用日志和烧水统计</p><div class="cf-b"><button class="btn" onclick="cfRadar.style.display='none'">取消</button><button class="btn bd2" onclick="cfRadar.style.display='none';doClearRadar()">确认清除</button></div></div></div>
 <div class="cf-o" id="cfWater" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>💧 壶中可能有水</h3><p>上次放水中途停止，水壶里可能已经有水<br>继续放水可能溢出</p><div class="cf-b"><button class="btn" onclick="cfWater.style.display='none'">取消</button><button class="btn bd2" onclick="cfWater.style.display='none';cmdConfirm()">继续</button></div></div></div>
 </div>
 
@@ -351,6 +369,18 @@ function loadSch(){api('/schedule').then(function(r){return r.json()}).then(func
 /* ---------- 数据：/boil /log /clearlog /cfg ---------- */
 function loadBoil(){api('/boil').then(function(r){return r.json()}).then(function(j){var rt=j.avg/10;b_avg.textContent=j.avg>0?(rt*UW/60).toFixed(1)+' 分':'--';b_cnt.textContent=j.count;b_ratio.textContent=j.avg>0?rt.toFixed(1):'--';}).catch(function(){});}
 function loadLog(){api('/log').then(function(r){return r.text()}).then(function(s){var _ls=(s||'').split('\n').filter(function(x){return x.trim().length});_ls.reverse();logbox.textContent=_ls.length?_ls.join('\n'):'暂无记录'}).catch(function(){logbox.textContent='加载失败'});}
+/* 雷达记录：设备每行 "[MM-DD 周X] HH:MM"（按时间顺序），这里按天聚合、倒序显示，并统计近 7 天 24 小时分布 */
+function loadRadar(){api('/radar').then(function(r){return r.text()}).then(function(s){
+  var days={},order=[],h=[],i;for(i=0;i<24;i++)h[i]=0;
+  (s||'').split('\n').forEach(function(l){var m=l.match(/^\[(\d\d-\d\d .)\] ([01]\d|2[0-3]):([0-5]\d)$/);if(!m)return;if(!days[m[1]]){days[m[1]]=[];order.push(m[1])}days[m[1]].push(m[2]+':'+m[3]);h[+m[2]]++});
+  order.reverse();
+  var d=new Date(),p=function(n){return(n<10?'0':'')+n},today=p(d.getMonth()+1)+'-'+p(d.getDate())+' '+'日一二三四五六'[d.getDay()];
+  var wk=0,html=[];order.forEach(function(k,idx){if(idx<7)wk+=days[k].length;html.push('<b>['+k+']</b> '+days[k].length+' 次&nbsp;&nbsp;'+days[k].join(' '))});
+  rToday.textContent=(order.length&&order[0]===today)?days[today].length:0;rWeek.textContent=wk;rDays.textContent=order.length;
+  var mx=Math.max.apply(null,h)||1,bar='';for(i=0;i<24;i++)bar+='<i class="'+(h[i]?'hot':'')+'" style="height:'+Math.round(h[i]/mx*100)+'%"></i>';hrs.innerHTML=bar;
+  rlogs.innerHTML=html.length?html.join('<br>'):'暂无记录';
+}).catch(function(){rlogs.textContent='加载失败'});}
+function doClearRadar(){api('/clearradar').then(function(r){return r.text()}).then(function(s){toast(s);loadRadar()}).catch(function(){toast('网络错误',false)});}
 function clearLog(){cfClear.style.display='flex';}
 function doClear(){api('/clearlog').then(function(r){return r.text()}).then(function(s){toast(s);loadBoil();loadLog()}).catch(function(){toast('网络错误',false)});}
 function doReset(){api('/resetdefault').then(function(r){return r.text()}).then(function(s){toast(s);setTimeout(function(){location.reload()},900)}).catch(function(){toast('网络错误',false)});}
@@ -414,7 +444,7 @@ function bindSimKey(el,btn){
   el.addEventListener('contextmenu',function(e){e.preventDefault()});  // 长按不弹系统菜单
 }
 /* ---------- 启动 ---------- */
-function start(){tick();setInterval(function(){if(!document.hidden)tick();},500);loadSch();loadBoil();loadLog();startMirror();bindSimKey(wk1,1);bindSimKey(wk2,2);loadCfg();paint(lv);}  // 页面在后台时不轮询，多开网页零开销
+function start(){tick();setInterval(function(){if(!document.hidden)tick();},500);loadSch();loadBoil();loadLog();loadRadar();startMirror();bindSimKey(wk1,1);bindSimKey(wk2,2);loadCfg();paint(lv);}  // 页面在后台时不轮询，多开网页零开销
 function login(){T=pw.value;api('/state').then(function(r){if(r.ok){localStorage.wa_t=T;gate.style.display='none';app.style.display='';start();}else{pw.classList.add('error');setTimeout(function(){pw.classList.remove('error')},400);pw.value='';}}).catch(function(){toast('网络错误',false)});}
 if(T){api('/state').then(function(r){if(r.ok){gate.style.display='none';app.style.display='';start();}}).catch(function(){});}
 try{if(localStorage.wa_th==='d'){document.body.classList.add('dark')}}catch(e){}
@@ -540,6 +570,19 @@ void handleLog()  // /log?token=：读取使用记录
 {
   if (!web_auth()) return;
   web_server.send(200, "text/plain; charset=utf-8", log_read());
+}
+
+void handleRadar()  // /radar?token=：雷达记录原文（每行 "[MM-DD 周X] HH:MM"，页面按天聚合）
+{
+  if (!web_auth()) return;
+  web_server.send(200, "text/plain; charset=utf-8", radar_read());
+}
+
+void handleClearRadar()  // /clearradar?token=：只清雷达记录，不动使用日志和烧水统计
+{
+  if (!web_auth()) return;
+  radar_clear();
+  web_server.send(200, "text/plain", "雷达记录已清除");
 }
 
 void handleBoil()  // /boil?token=：烧水统计
@@ -787,6 +830,8 @@ void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设�
   web_server.on("/setlevel", handleSetLevel);
   web_server.on("/setmaxwater", handleSetMaxWater);
   web_server.on("/clearlog", handleClearLog);
+  web_server.on("/radar", handleRadar);
+  web_server.on("/clearradar", handleClearRadar);
   web_server.on("/mute", handleMute);
   web_server.on("/screen", handleScreen);
   web_server.on("/cfg", handleCfg);

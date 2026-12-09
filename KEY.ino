@@ -120,6 +120,7 @@ void attachLongPressStop12() {
 //长按开始
 void attachLongPressStart13() {
   if (op_busy()) return;  // 操作进行中，雷达不干扰（完成提醒响铃中仍可亮屏看时钟）
+  radar_log();  // 有人经过 → 记一笔（独立模块：60 秒门限、NTP 无效不记）
   // 统一走 showClock：三层防闪（续命+冷却+按键豁免）
   if (yzuv == 2 && lwda == 1) {  // 确定有水（烧好过）+ 允许雷达 → 先显示喝水提醒图标 8 秒（三级状态后应为 2，原误写 1）
     OLED(10, 8000);

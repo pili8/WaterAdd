@@ -106,11 +106,22 @@ bool ntp_is_valid() {
 }
 
 #include <time.h>
-String ntp_date_time_str() {
+static const char *const WD_STR[7] = {"日", "一", "二", "三", "四", "五", "六"};
+
+String ntp_date_str() {  // "12-09 三"：记录标题用（方括号里的日期 + 单字星期，不写年份）
+  if (!ntp_valid) return "--";
+  time_t rawtime = ntp_epoch();
+  struct tm *ti = gmtime(&rawtime);
+  char buf[16];
+  snprintf(buf, sizeof(buf), "%02d-%02d %s", ti->tm_mon + 1, ti->tm_mday, WD_STR[ti->tm_wday]);
+  return String(buf);
+}
+
+String ntp_date_time_str() {  // "12-09 三 20:38"：使用日志标题
   if (!ntp_valid) return "--:--";
   time_t rawtime = ntp_epoch();
   struct tm *ti = gmtime(&rawtime);
-  char buf[20];
-  snprintf(buf, sizeof(buf), "%02d-%02d %02d:%02d", ti->tm_mon + 1, ti->tm_mday, ti->tm_hour, ti->tm_min);
+  char buf[24];
+  snprintf(buf, sizeof(buf), "%02d-%02d %s %02d:%02d", ti->tm_mon + 1, ti->tm_mday, WD_STR[ti->tm_wday], ti->tm_hour, ti->tm_min);
   return String(buf);
 }
