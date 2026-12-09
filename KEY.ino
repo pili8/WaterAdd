@@ -6,7 +6,7 @@ unsigned long last_kettle_event = 0;  // 上次水壶事件时间戳，用于 KE
 // ① 屏幕已亮 → 只重置 10 秒定时器（不重画，人在旁边常亮不闪）
 // ② 雷达触发时冷却 60 秒（灭屏后 60 秒内不再亮，防 30 秒一闪）
 // ③ 短按按键不受冷却限制（主动看时间随时可以）
-bool clock_on_screen = false;          // 时钟正在显示
+// bool clock_on_screen 声明在 WaterAdd.ino（拼接顺序：主文件在前，KEY.ino 的变量对主文件不可见）
 unsigned long radar_cooldown_until = 0; // 雷达冷却截止时间（millis）
 const unsigned long RADAR_COOLDOWN = 60000; // 60 秒冷却
 
@@ -144,6 +144,8 @@ void attachLongPressStop13() {
 void KEY_OneButton() {
   KEY12.setDebounceTicks(800);  // 接近开关电平消抖，滤掉绝大多数抖动
   KEY12.setPressTicks(500);     // 长按阈值，水壶场景无单击/双击，可以小一点
+  KEY13.setDebounceTicks(50);   // 雷达：脉冲可能很短，去抖 50ms
+  KEY13.setPressTicks(150);     // 雷达：HIGH 持续 150ms 即算触发（原默认 800ms，短脉冲会漏）
 
   KEY1.attachClick(attachKEY1);
   KEY1.attachDoubleClick(attachDoubleClickKEY1);
@@ -165,6 +167,7 @@ void KEY_OneButton() {
 
 void draw_cnt_frame(int remain)  // 倒计时帧：同屏=操作名+百分比+倒数；分开=纯大数字
 {
+  clock_on_screen = false;  // 倒计时取代了时钟
   u8g2.clearBuffer();
   if (cnt_style == 0) {
     // 同屏：第一行"放水 80%"或"烧水 80%"（wqy16 居中）+ 下方倒计时数字（logisoso32 居中）
@@ -214,6 +217,7 @@ void jiui()  // 放水倒计时：每秒减一并刷新；到 0 的抬起由 dzj
 void OLED(int OLED_do, int ms)  // 显示模式，停留时长xx毫秒，0表示一直显示（放水倒计时改用 cnt_start）
 {
   OLED_ticker.detach();
+  clock_on_screen = false;  // 显式显示取代了时钟：允许下一次短按/雷达重新亮时钟（原来只靠 10 秒定时器清零，被 detach 后会卡住）
   u8g2.clearBuffer();  // 清空显存
   switch (OLED_do) {   // 屏幕显示内容
       case 2:

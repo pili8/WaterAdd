@@ -40,7 +40,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.8.14"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.8.15"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -85,6 +85,7 @@ unsigned long fault_alarm_at = 0;  // 上次紧急蜂鸣时刻（每 5 分钟重
 unsigned long servo_down_since = 0;  // 舵机离开 0° 的时刻（loop 第二道保险用）
 bool lwda = 0;     //是否允许雷达开始工作
 bool ota_ready = false;  // OTA 服务是否已启动（开机 45 秒内没连上 WiFi 时，在 loop 里连上后补启动）
+bool clock_on_screen = false;  // 时钟正在显示（声明在这里：WaterAdd.ino 在拼接顺序最前，KEY.ino 也要用）
 bool boiled = false;     // 壶里的水是否烧开过（时钟提示"水已烧好"/"壶中有水"）
 
 int uvww_max = 36;    // 水位最大值（10档=100%的总放水秒数，EEPROM 地址10，默认36）
@@ -177,15 +178,21 @@ int dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=接水+加热�
     if (jxre >= 1) {
       dzji_heat_only = (jxre == 2);             // 只加热：压到加热灯亮后直接抬起
       cnt_level = uvww;                         // 记录档位（倒计时表头显示用）
-      // 交互顺序：档位百分比（约 1 秒确认）→ 加热图标（按压中）→ 倒计时（红灯亮后）
-      u8g2.clearBuffer();
-      u8g2.setFont(u8g2_font_inr49_mf);
-      u8g2.setCursor(0, 63);
-      u8g2.println(String(uvww) + "0%");
-      u8g2.sendBuffer();
-      OLED_ticker.once_ms_scheduled(1000, []() {  // 1 秒后转入加热图标（若仍在按压/甩）
-        if (jxre_ticker.active() || drop_ticker.active()) OLED(6, 0);
-      });
+      if (cnt_style != 0) {
+        // 分开：交互顺序 档位百分比（约 1 秒确认）→ 加热图标（按压中）→ 倒计时（纯数字）
+        clock_on_screen = false;
+        u8g2.clearBuffer();
+        u8g2.setFont(u8g2_font_inr49_mf);
+        u8g2.setCursor(0, 63);
+        u8g2.println(String(uvww) + "0%");
+        u8g2.sendBuffer();
+        OLED_ticker.once_ms_scheduled(1000, []() {  // 1 秒后转入加热图标（若仍在按压/甩）
+          if (jxre_ticker.active() || drop_ticker.active()) OLED(6, 0);
+        });
+      } else {
+        // 同屏：不出现百分比，按压中直接显示加热图标，红灯亮后进入"烧水 80%"+倒计时
+        OLED(6, 0);
+      }
       dzji_retry = 0;                           // 重置按压阶段
       servo_write(down);                     // 舵机
       jxre_ticker.attach_ms_scheduled(200, dzji_pos);  // 【第一步】渐进按压
@@ -386,6 +393,7 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
     display_sec = jishi;
     label = "烧水中";
   }
+  clock_on_screen = false;  // 烧水监控画面取代了时钟
   u8g2.clearBuffer();
   u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
   u8g2.drawUTF8(24, 14, label);
