@@ -259,10 +259,10 @@ input[type=number]:focus{border-color:var(--blue)}
 <div class="sect">
 <div class="sh2" onclick="this.parentElement.classList.toggle('open')"><div class="ic" style="background:var(--bs);color:var(--blue)"><svg viewBox="0 0 24 24"><path d="M4 7h8M16 7h4M4 12h2M10 12h10M4 17h11M19 17h1"/><circle cx="14" cy="7" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></div><div class="if"><div class="nm">设备设定</div><div class="ds">保存在设备 · 重启不丢失</div></div><span class="cv">▾</span></div>
 <div class="sb">
-<div class="row col" style="gap:10px"><div class="lb">按键默认档位</div>
-<div class="ig"><div class="if2"><div class="fl">KEY1 低档</div><input type="number" id="lvl_low" min="1" max="10" value="4"></div><div class="if2"><div class="fl">KEY2 高档</div><input type="number" id="lvl_high" min="1" max="10" value="8"></div><button class="btn bsb bs2" style="flex:0 0 64px" onclick="saveLevels()">保存</button></div></div>
+<div class="row col" style="gap:10px"><div class="lb">按键默认档位<small>KEY1 / KEY2 / 云端「打开饮水机」各用哪一档</small></div>
+<div class="ig"><div class="if2"><div class="fl">KEY1 低档</div><input type="number" id="lvl_low" min="1" max="10" value="4"></div><div class="if2"><div class="fl">KEY2 高档</div><input type="number" id="lvl_high" min="1" max="10" value="8"></div><div class="if2"><div class="fl">云端打开</div><input type="number" id="lvl_cloud" min="1" max="10" value="8"></div><button class="btn bsb bs2" style="flex:0 0 52px;padding:6px 8px" onclick="saveLevels()">保存</button></div></div>
 <div class="row"><div class="lb">夜间静音<small>23:00 ~ 07:00 自动关闭语音与蜂鸣（故障报警除外）</small></div><div class="sw" id="nm_sw" onclick="this.classList.toggle('on');setNight(this.classList.contains('on')?1:0)"></div></div>
-<div class="row col" style="gap:8px"><div class="lb">云端百分比命令<small>米家 / 巴法云发 1~100 时按哪种模式执行</small></div><div class="seg" style="width:220px;align-self:flex-end"><button class="sg" id="pm0" onclick="setPmode(0)">只放水</button><button class="sg" id="pm1" onclick="setPmode(1)">接水+加热</button></div></div>
+<div class="row col" style="gap:8px"><div class="lb">云端命令模式<small>米家 / 巴法云的「打开」和百分比命令都按这个执行</small></div><div class="seg" style="width:220px;align-self:flex-end"><button class="sg" id="pm0" onclick="setPmode(0)">只放水</button><button class="sg" id="pm1" onclick="setPmode(1)">接水+加热</button></div></div>
 <div class="row col" style="gap:8px"><div class="lb">屏幕倒计时<small>按「烧水 80%」+ 秒数同屏，或只显示大号秒数</small></div><div class="seg" style="width:220px;align-self:flex-end"><button class="sg" id="cs0" onclick="setcnt(0)">同屏</button><button class="sg act" id="cs1" onclick="setcnt(1)">分开</button></div></div>
 <div class="row col" style="gap:8px;border-bottom:none">
 <div class="row" style="padding:0"><div class="lb" style="flex:0 0 auto;white-space:nowrap">定时烧水</div><div class="seg" style="flex:0 0 220px"><button class="sg act" id="sch_daily" onclick="schMode(1)">每天</button><button class="sg" id="sch_once" onclick="schMode(2)">仅一次</button><button class="sg" id="sch_off" onclick="schMode(0)">关闭</button></div></div>
@@ -332,7 +332,7 @@ function setNight(v){api('/night?on='+v).then(function(r){return r.text()}).then
 function pmodeUI(v){pm0.className='sg'+(v==0?' act':'');pm1.className='sg'+(v==1?' act':'');}
 function setPmode(v){api('/setmode?m='+v).then(function(r){return r.text()}).then(function(s){toast(s);pmodeUI(v)}).catch(function(){toast('网络错误',false)});}
 function toggleMute(dev,el){el.classList.toggle('on');var on=el.classList.contains('on')?1:0;api('/mute?dev='+dev+'&muted='+(on?0:1)).then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
-function saveLevels(){api('/setlevel?low='+lvl_low.value+'&high='+lvl_high.value).then(function(r){return r.text()}).then(function(s){toast(s);if(s.indexOf('已保存')>=0)syncKey()}).catch(function(){toast('网络错误',false)});}
+function saveLevels(){api('/setlevel?low='+lvl_low.value+'&high='+lvl_high.value+'&cloud='+lvl_cloud.value).then(function(r){return r.text()}).then(function(s){toast(s);if(s.indexOf('已保存')>=0)syncKey()}).catch(function(){toast('网络错误',false)});}
 function saveServo(){api('/setservo?down='+sv_down.value+'&max='+sv_max.value).then(function(r){return r.text()}).then(function(s){toast(s);if(s.indexOf('已保存')>=0){CFG.down=+sv_down.value;CFG.downmax=+sv_max.value;btnDown.textContent='放水 '+CFG.down+'°';btnMax.textContent='深压 '+CFG.downmax+'°';}}).catch(function(){toast('网络错误',false)});}
 function saveMaxWater(){api('/setmaxwater?s='+sv_maxwater.value).then(function(r){return r.text()}).then(function(s){toast(s);UW=+sv_maxwater.value;lvd(lv.value);capS.textContent=UW+10}).catch(function(){toast('网络错误',false)});}
 function syncKey(){kl1.textContent=(lvl_low.value||'—')+'档';kl2.textContent=(lvl_high.value||'—')+'档';}
@@ -346,7 +346,7 @@ function loadLog(){api('/log').then(function(r){return r.text()}).then(function(
 function clearLog(){cfClear.style.display='flex';}
 function doClear(){api('/clearlog').then(function(r){return r.text()}).then(function(s){toast(s);loadBoil();loadLog()}).catch(function(){toast('网络错误',false)});}
 function doReset(){api('/resetdefault').then(function(r){return r.text()}).then(function(s){toast(s);setTimeout(function(){location.reload()},900)}).catch(function(){toast('网络错误',false)});}
-function loadCfg(){api('/cfg').then(function(r){return r.json()}).then(function(j){CFG=j;btnDown.textContent='放水 '+j.down+'°';btnMax.textContent='深压 '+j.downmax+'°';sv_down.value=j.down;sv_max.value=j.downmax;sv_maxwater.value=j.maxwater;lvl_low.value=j.low;lvl_high.value=j.high;UW=j.maxwater;capS.textContent=UW+10;cntUI(j.style);syncKey();pmodeUI(j.pmode);lvd(lv.value);cur=j.down;deg.textContent=j.down+'°';ang.value=j.down;paint(ang);loadBoil();}).catch(function(){});}
+function loadCfg(){api('/cfg').then(function(r){return r.json()}).then(function(j){CFG=j;btnDown.textContent='放水 '+j.down+'°';btnMax.textContent='深压 '+j.downmax+'°';sv_down.value=j.down;sv_max.value=j.downmax;sv_maxwater.value=j.maxwater;lvl_low.value=j.low;lvl_high.value=j.high;lvl_cloud.value=j.cloud;UW=j.maxwater;capS.textContent=UW+10;cntUI(j.style);syncKey();pmodeUI(j.pmode);lvd(lv.value);cur=j.down;deg.textContent=j.down+'°';ang.value=j.down;paint(ang);loadBoil();}).catch(function(){});}
 /* ---------- 状态轮询 /state：三格 + 静音胶囊 + 舵机 + 吸顶条 ---------- */
 var lastFseq=-1,faultAck=false;  // 故障提醒序号：固件每 5 分钟重复提醒时 +1，页面重新弹出；点"知道了"只隐藏到下次提醒
 function bar(j){
@@ -503,13 +503,13 @@ void handleState()  // /state?token=：状态回显，网页每 500ms 轮询（�
   web_server.send(200, "application/json", buf);
 }
 
-void handleSetmode()  // /setmode?m=0|1&token=：云端百分比命令模式（EEPROM 持久化，重启不丢）
+void handleSetmode()  // /setmode?m=0|1&token=：云端命令模式（「打开」与百分比命令都按它；EEPROM 持久化，重启不丢）
 {
   if (!web_auth()) return;
   int m = (web_server.arg("m") == "1") ? 1 : 0;
   yun_pct_heat = m;
   eep_save(0, m);
-  web_server.send(200, "text/plain", m ? "云端百分比：接水+加热" : "云端百分比：只接水");
+  web_server.send(200, "text/plain", m ? "云端命令模式：接水+加热（打开与百分比都加热）" : "云端命令模式：只放水（打开与百分比都只放水）");
 }
 
 void handleSetcnt()  // /setcnt?m=0|1&token=：倒计时样式（EEPROM 持久化，重启不丢）
@@ -603,7 +603,7 @@ void handleSetServo()  // /setservo?down=115&max=160&token=：保存舵机角度
   web_server.send(200, "text/plain", "舵机角度已保存: down=" + String(d) + ", max=" + String(m));
 }
 
-void handleSetLevel()  // /setlevel?low=4&high=8&token=：保存按键默认档位到 EEPROM
+void handleSetLevel()  // /setlevel?low=4&high=8&cloud=8&token=：保存按键默认档位 + 云端「打开」档位到 EEPROM（cloud 可省略）
 {
   if (!web_auth()) return;
   int l = web_server.arg("low").toInt();
@@ -612,14 +612,22 @@ void handleSetLevel()  // /setlevel?low=4&high=8&token=：保存按键默认档�
     web_server.send(400, "text/plain", "参数无效（low:1-10, high:1-10, high>low）");
     return;
   }
+  bool hasCloud = web_server.hasArg("cloud");
+  int c = hasCloud ? web_server.arg("cloud").toInt() : cloud_level;
+  if (c < 1 || c > 10) {
+    web_server.send(400, "text/plain", "参数无效（cloud:1-10）");
+    return;
+  }
   uvww_didh = l;
   uvww_gcdh = h;
-  if (EEPROM.read(7) != (uint8_t)l || EEPROM.read(8) != (uint8_t)h) {
+  cloud_level = c;
+  if (EEPROM.read(7) != (uint8_t)l || EEPROM.read(8) != (uint8_t)h || EEPROM.read(11) != (uint8_t)c) {
     EEPROM.write(7, (uint8_t)l);
     EEPROM.write(8, (uint8_t)h);
+    EEPROM.write(11, (uint8_t)c);
     EEPROM.commit();
   }
-  web_server.send(200, "text/plain", "档位已保存: low=" + String(l) + ", high=" + String(h));
+  web_server.send(200, "text/plain", "档位已保存: low=" + String(l) + ", high=" + String(h) + ", cloud=" + String(c));
 }
 
 void handleSetMaxWater()  // /setmaxwater?s=36&token=：保存总放水时间到 EEPROM
@@ -725,6 +733,7 @@ void handleResetDefault()  // /resetdefault?token=：所有设定恢复出厂默
   uvww_gcdh = 8;          EEPROM.write(8, 8);
   schedule_once = false;  EEPROM.write(9, 0);
   uvww_max = 36;          EEPROM.write(10, 36);
+  cloud_level = 8;        EEPROM.write(11, 8);  // 云端「打开」默认档位
   EEPROM.commit();
   log_event("恢复出厂设置");
   web_server.send(200, "text/plain", "已恢复出厂设置");
@@ -739,6 +748,7 @@ void handleCfg()  // /cfg?token=：返回当前生效参数（前端填充按钮
              ",\"maxwater\":" + String(uvww_max) +
              ",\"low\":" + String(uvww_didh) +
              ",\"high\":" + String(uvww_gcdh) +
+             ",\"cloud\":" + String(cloud_level) +
              ",\"style\":" + String(cnt_style) +
              ",\"pmode\":" + String(yun_pct_heat) + "}";
   web_server.send(200, "application/json", s);

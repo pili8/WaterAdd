@@ -25,7 +25,7 @@ python tools/ota_flash.py --scan       # 找设备（默认 IP 192.168.8.143）
 - `servo_write()` 不得递归；舵机抬起优先于一切；延时回调先查 `dzji_stopped`。
 - 编译后看：Flash < 1044 KB、RAM 常驻 ~43%、IRAM 31,549/32,768（96%，不能再涨）。
 - 编译输出里新增的 warning 要查清；已有 4 条老警告是无害的（见 docs/flashing.md）。
-- EEPROM 地址 0–10 已分配（docs/principles.md），新增参数先查表。
+- EEPROM 地址 0–11 已分配（docs/principles.md），新增参数先查表。云端语义：`cloud_level`（EEPROM 11）= "打开饮水机" 的档位；`yun_pct_heat`（EEPROM 0）= 云端命令模式，对"打开"和百分比都生效。
 - 网页端**没有**雷达按钮（ac41a5e 有意删除，硬件雷达 KEY13 保留）；米家侧不做新功能。
 - **版本号**：`FW_VERSION`（WaterAdd.ino 顶部）是唯一来源，网页角标和 `/state.ver` 都从它取。**每次改代码必须**：修订号 +1 → README「版本」加记录 → 提交 → `git tag vX.Y.Z`（与 GitHub 一致）；预览 `build/ui-preview-v2.html` 的角标手动改成同一个号。`ota_flash.py --flash` 烧完会比对设备版本与源码版本。
 

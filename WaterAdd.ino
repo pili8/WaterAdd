@@ -40,7 +40,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.8.8"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.8.9"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -49,7 +49,7 @@ int pos = down;      // 舵机临时转动角度
 int servo_now = 0;   // 舵机当前角度（供网页显示；Servo.read() 在 ESP8266 上不可靠，用变量跟踪）
 int dzji_retry = 0;  // 舵机按压阶段：0=渐进，1=甩1档，2=甩2档，3=失败
 int dzji_heat_only = 0;  // 只加热模式：压到加热灯亮后直接抬起（不放水）
-int yun_pct_heat = 0;   // 云端百分比命令模式：0=只接水，1=接水+加热（网页可设，EEPROM 持久化）
+int yun_pct_heat = 0;   // 云端命令模式：「打开」和百分比命令都按它执行。0=只接水，1=接水+加热（网页可设，EEPROM 地址0 持久化）
 int cnt_style = 0;      // 放水倒计时样式：0=同屏（操作+百分比+倒数并存），1=分开（先百分比再倒数）
 int cnt_mode = 0;       // 倒计时表头模式：0=放水，1=烧水（网页可设样式，模式由操作类型决定）
 int cnt_level = 0;      // 本次放水档位（倒计时表头显示用）
@@ -90,6 +90,7 @@ bool boiled = false;     // 壶里的水是否烧开过（时钟提示"水已烧
 int uvww_max = 36;    // 水位最大值（10档=100%的总放水秒数，EEPROM 地址10，默认36）
 int uvww_didh = 4;                                // 水位低档 ，百分比，最大10档
 int uvww_gcdh = 8;                                // 水位高档 ，百分比，最大10档
+int cloud_level = 8;                              // 云端「打开饮水机」的默认档位（EEPROM 地址11，1~10，默认8；网页「按键默认档位」行可设）
 int uvww_s = (uvww_didh * uvww_max + 5) / 10;  // 将水位档位映射到实际时间（四舍五入，避免截断）
 
 // 加热检测成功后的统一入口：设标志 → 播报 → 分流（只加热抬起 / 接水+加热继续）
@@ -561,6 +562,10 @@ void setup() {
   int eep_gcdh = EEPROM.read(8);
   if (eep_didh >= 1 && eep_didh <= 10) uvww_didh = eep_didh;
   if (eep_gcdh >= 1 && eep_gcdh <= 10 && eep_gcdh > uvww_didh) uvww_gcdh = eep_gcdh;
+
+  // 云端「打开」默认档位（EEPROM 11，1~10，默认 8；无效值保持默认）
+  int eep_cloud = EEPROM.read(11);
+  if (eep_cloud >= 1 && eep_cloud <= 10) cloud_level = eep_cloud;
 
   // 总放水时间（EEPROM 10=uvww_max，10~120秒）
   int eep_maxwater = EEPROM.read(10);
