@@ -4,7 +4,8 @@
 //  主题 waterAdd002（灯泡型，昵称「饮水机」）：亮度 = 烧水量百分比
 //    off        → 停止（舵机立刻抬起，同短按按键）
 //    on         → 默认档放水+加热（BEMFA_DEFAULT_LEVEL，config.h 可调）
-//    数字 1~100 → 按百分比执行，模式由网页「云端百分比」开关决定
+//    on#亮度值  → 按百分比执行（灯泡型标准格式，APP 亮度条/小爱/米家都用它；也兼容纯数字 1~100），
+//                 模式由网页「云端百分比命令」决定
 //                 （yun_pct_heat：0=只放水，1=放水+加热）
 //
 //  认证方式二：独立 clientId（wateradd+芯片ID）+ appID/secretKey，
@@ -55,10 +56,10 @@ void bemfa_publish(const char *msg)  // 发布并记录（供回环屏蔽比对�
   }
 }
 
-void bemfa_publish_pct(int pct)  // 发布百分比（String 临时对象在 publish 内同步拷贝，安全）
+void bemfa_publish_pct(int pct)  // 发布亮度状态，用灯泡型标准格式 on#亮度值（巴法云 APP / 米家 / 小爱"亮度是多少"都按这个读）
 {
-  char buf[8];
-  sprintf(buf, "%d", pct);
+  char buf[12];
+  snprintf(buf, sizeof(buf), "on#%d", pct);
   bemfa_publish(buf);
 }
 
@@ -80,23 +81,30 @@ void bemfa_callback(char *topic, byte *payload, unsigned int length)  // 收到�
   // ⑤ 回环屏蔽：自己刚发布的状态回显（5 秒窗口，顺带挡住重复命令连点）
   if (msg == bemfaLastPubMsg && millis() - bemfaLastPubAt < 5000UL) return;  // String 与 char[] 比较为内容比较
 
-  if (msg == "off") {
+  if (msg == "off" || msg == "on#0") {  // 关闭（巴法云/小爱/米家"关"或亮度拖到 0）
     bemfaPct = 0;
     dzji_up(2);  // 停止：舵机立刻抬起（同短按按键，含语音播报）
     bemfa_publish("off");
   } else if (msg == "on") {
     bemfaPct = BEMFA_DEFAULT_LEVEL * 10;
+    log_event("云端命令: on");
     int r = request_op(BEMFA_DEFAULT_LEVEL, 1, false);  // 「打开饮水机」= 默认档（8档）接水+加热
     if (r == 2) return;             // 壶中可能有水：10 秒内重发同一命令即确认，不回显
     if (r == 1) { bemfa_publish("off"); return; }  // 被拒绝（确定有水 / 无水壶）：回显保持关闭，米家不误显示"开"
     bemfa_publish_pct(bemfaPct);
   } else {
-    int pct = msg.toInt();  // 数字 1~100 = 烧水量百分比
+    int pct = 0;
+    if (msg.startsWith("on#")) {
+      pct = msg.substring(3).toInt();  // 灯泡型亮度：on#亮度值[#rgb 或色温]，巴法云 APP 亮度条 / 小爱"亮度调到 80%" / 米家都是这个格式
+    } else {
+      pct = msg.toInt();  // 兼容纯数字 1~100（手动向主题发消息）
+    }
     if (pct >= 1 && pct <= 100) {
       int level = (pct + 5) / 10;  // 四舍五入到 1~10 档
       if (level < 1) level = 1;
       if (level > 10) level = 10;
       bemfaPct = level * 10;
+      log_event("云端命令: " + msg);
       int r = request_op(level, yun_pct_heat, false);  // 模式由网页「云端百分比命令」设定：0=只放水，1=放水+加热
       if (r == 2) return;
       if (r == 1) { bemfa_publish("off"); return; }
