@@ -39,6 +39,8 @@ unsigned long bemfaLastStateAt = 0;      // 上次状态保底发布
 char bemfaLastPubMsg[16] = "";             // 上次发布的消息（回环屏蔽比对，固定缓冲避免堆碎片）
 int bemfaBusyLast = -1;                  // 上次忙碌状态（变化触发发布）
 int bemfaPct = 0;                        // 最近云端命令对应的百分比（回显用）
+int cloud_lvl = 0;                       // 待执行的云端档位（0 = 无）；拖动亮度条连发的命令只执行最后一个
+unsigned long cloud_at = 0;              // 最后一条云端命令时刻（600ms 静默后执行）
 IPAddress bemfaIp;                       // bemfa.com 解析结果（缓存，避免每次重连都阻塞做 DNS）
 bool bemfaIpOk = false;
 unsigned long bemfaIpAt = 0;             // 解析时刻（10 分钟后重新解析）
@@ -81,17 +83,16 @@ void bemfa_callback(char *topic, byte *payload, unsigned int length)  // 收到�
   // ⑤ 回环屏蔽：自己刚发布的状态回显（5 秒窗口，顺带挡住重复命令连点）
   if (msg == bemfaLastPubMsg && millis() - bemfaLastPubAt < 5000UL) return;  // String 与 char[] 比较为内容比较
 
-  if (msg == "off" || msg == "on#0") {  // 关闭（巴法云/小爱/米家"关"或亮度拖到 0）
+  if (msg == "off" || msg == "on#0") {  // 关闭（巴法云/小爱/米家"关"或亮度拖到 0）—— 停止不走收敛，立即执行
+    cloud_lvl = 0;  // 丢弃还没执行的命令
     bemfaPct = 0;
     dzji_up(2);  // 停止：舵机立刻抬起（同短按按键，含语音播报）
     bemfa_publish("off");
-  } else if (msg == "on") {
-    bemfaPct = cloud_level * 10;
-    log_event("云端命令: on");
-    int r = request_op(cloud_level, yun_pct_heat, false);  // 「打开饮水机」= 云端默认档，模式按「云端命令模式」
-    if (r == 2) return;             // 壶中可能有水：10 秒内重发同一命令即确认，不回显
-    if (r == 1) { bemfa_publish("off"); return; }  // 被拒绝（确定有水 / 无水壶）：回显保持关闭，米家不误显示"开"
-    bemfa_publish_pct(bemfaPct);
+    return;
+  }
+  int level = 0;
+  if (msg == "on") {
+    level = cloud_level;  // 「打开饮水机」= 云端默认档
   } else {
     int pct = 0;
     if (msg.startsWith("on#")) {
@@ -99,18 +100,12 @@ void bemfa_callback(char *topic, byte *payload, unsigned int length)  // 收到�
     } else {
       pct = msg.toInt();  // 兼容纯数字 1~100（手动向主题发消息）
     }
-    if (pct >= 1 && pct <= 100) {
-      int level = (pct + 5) / 10;  // 四舍五入到 1~10 档
-      if (level < 1) level = 1;
-      if (level > 10) level = 10;
-      bemfaPct = level * 10;
-      log_event("云端命令: " + msg);
-      int r = request_op(level, yun_pct_heat, false);  // 模式由网页「云端命令模式」设定：0=只放水，1=放水+加热
-      if (r == 2) return;
-      if (r == 1) { bemfa_publish("off"); return; }
-      bemfa_publish_pct(bemfaPct);
-    }
+    if (pct >= 1 && pct <= 100) level = constrain((pct + 5) / 10, 1, 10);  // 四舍五入到 1~10 档
   }
+  if (level < 1) return;
+  // 不立即执行：拖动亮度条 / 语音连发会一来一串，先记下，600ms 内没有新命令再执行最后一个（见 mqtt_loop）
+  cloud_lvl = level;
+  cloud_at = millis();
 }
 
 bool bemfa_resolve()  // 解析 bemfa.com 并缓存 10 分钟（DNS 超时 3 秒，只在缓存失效时阻塞一次）；之后连接直接用 IP
@@ -204,6 +199,18 @@ void mqtt_loop()  // loop() 中调用：重连、心跳、状态回显
 
   bemfaDownSince = 0;
   bemfa.loop();  // ④ 心跳与收消息
+
+  // 云端命令收敛：600ms 内没有新命令才执行最后一个——拖亮度条 / 语音连发不会让舵机反复起停
+  if (cloud_lvl > 0 && millis() - cloud_at >= 600) {
+    int level = cloud_lvl;
+    cloud_lvl = 0;
+    log_event("云端命令 → " + String(level) + "档");
+    int r = request_op(level, yun_pct_heat, false);  // 模式按「云端命令模式」：0=只放水，1=放水+加热
+    if (r == 2) return;  // 壶中可能有水：10 秒内再下一次命令即确认，不回显
+    if (r == 1) { bemfa_publish("off"); return; }  // 被拒绝（确定有水 / 无水壶）：回显保持关闭，米家不误显示"开"
+    bemfaPct = level * 10;
+    bemfa_publish_pct(bemfaPct);
+  }
 
   // 状态回显：忙碌状态变化时立即发布（物理按键停止、兜底抬起、任务完成全覆盖）；完成提醒响铃期间不算"工作中"
   bool busy = op_busy();
