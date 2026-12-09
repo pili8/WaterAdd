@@ -171,7 +171,7 @@ input[type=number]:focus{border-color:var(--blue)}
 .fold.open .fold-bd{display:block}
 .fold-tip{text-align:center;color:var(--txt3);font-size:.79em;margin-top:10px}
 /* 内存行：已用 / 剩余 + 百分比条（80 KB 总量；>70% 琥珀，>85% 红） */
-.mem{margin-top:14px;padding-top:12px;border-top:1px dashed var(--bd)}  /* 与上方舵机控制区分隔 */
+.mem{margin:0 0 14px;padding-bottom:12px;border-bottom:1px dashed var(--bd)}  /* 调试卡第一部分：内存/雷达；下面才是舵机 */  /* 与上方舵机控制区分隔 */
 .mem-h{display:flex;justify-content:space-between;font-size:.78em;color:var(--txt3);margin-bottom:2px}
 .mem-h span{font-variant-numeric:tabular-nums}
 .mem-b{height:6px;border-radius:3px;background:var(--bd);margin-top:5px;overflow:hidden}
@@ -189,7 +189,7 @@ input[type=number]:focus{border-color:var(--blue)}
 .cf-m p{font-size:.9em;color:var(--txt2);margin-bottom:18px;line-height:1.6}
 .cf-b{display:flex;gap:10px}
 .cf-b .btn{flex:1;min-height:44px}
-.toast{position:fixed;top:calc(72px + env(safe-area-inset-top));left:50%;opacity:0;transform:translateX(-50%) translateY(-12px);background:var(--card);color:var(--txt);border:1px solid var(--bd);box-shadow:0 4px 16px rgba(0,0,0,.16);border-radius:10px;padding:10px 18px;font-size:.9em;font-weight:600;z-index:999;transition:transform .25s,opacity .25s;pointer-events:none;max-width:calc(100% - 40px);white-space:normal;text-align:center;line-height:1.4}  /* 放在顶部标题行下方：手机浏览器底部工具栏会盖住固定在底部的元素 */
+.toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;opacity:0;transform:translateX(-50%) translateY(50px);background:var(--card);color:var(--txt);border:1px solid var(--bd);box-shadow:0 4px 16px rgba(0,0,0,.16);border-radius:10px;padding:10px 18px;font-size:.9em;font-weight:600;z-index:999;transition:transform .25s,opacity .25s;pointer-events:none;max-width:calc(100% - 40px);white-space:normal;text-align:center;line-height:1.4}  /* 底部（用户要求），抬高到手机浏览器工具栏之上 */
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
 .toast.ter{background:var(--red);color:#fff;border-color:var(--red);box-shadow:0 4px 16px rgba(194,65,12,.3)}
 .pin-o{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
@@ -308,8 +308,9 @@ input[type=number]:focus{border-color:var(--blue)}
 
 <!-- 调试 · 标定 -->
 <div class="sect">
-<div class="sh2" onclick="this.parentElement.classList.toggle('open')"><div class="ic" style="background:var(--ws);color:var(--warn)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12l3.5-4.5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></div><div class="if"><div class="nm">调试 · 标定</div><div class="ds">舵机控制与角度保存</div></div><span class="cv">▾</span></div>
+<div class="sh2" onclick="this.parentElement.classList.toggle('open')"><div class="ic" style="background:var(--ws);color:var(--warn)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12l3.5-4.5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></div><div class="if"><div class="nm">调试 · 标定</div><div class="ds">内存与雷达状态 · 舵机控制与角度保存</div></div><span class="cv">▾</span></div>
 <div class="sb">
+<div class="mem"><div class="mem-h"><span>内存</span><span id="memTxt">--</span></div><div class="mem-b"><i id="memBar"></i></div><div class="mem-h" style="margin-top:10px"><span>雷达</span><span id="rdTxt">--</span></div></div>
 <div class="sv" id="deg">115°</div>
 <input type="range" id="ang" min="0" max="180" step="1" value="115" oninput="go(this.value)">
 <div class="adj">
@@ -319,7 +320,6 @@ input[type=number]:focus{border-color:var(--blue)}
 <button class="btn bs2" id="btnUp" onclick="go(CFG.up)">复位 0°</button><button class="btn bs2" id="btnDown" onclick="go(CFG.down)">放水 115°</button><button class="btn bs2" id="btnMax" onclick="go(CFG.downmax)">深压 160°</button>
 </div>
 <div class="fold-tip" style="margin-top:8px">手动按压超过 总接水秒数 + 10 秒会自动抬起（当前 <span id="capS">46</span> 秒）</div>
-<div class="mem"><div class="mem-h"><span>内存</span><span id="memTxt">--</span></div><div class="mem-b"><i id="memBar"></i></div><div class="mem-h" style="margin-top:10px"><span>雷达</span><span id="rdTxt">--</span></div></div>
 <div class="fold">
 <div class="fold-hd" onclick="this.parentElement.classList.toggle('open')"><span class="fold-t">保存标定值<small>角度与水量写入设备，重启不丢失</small></span><span class="fold-cv">▾</span></div>
 <div class="fold-bd">
@@ -426,7 +426,7 @@ function tick(){api('/state').then(function(r){return r.json()}).then(function(j
   if(j.phase!==undefined)bar(j);
   if(j.yzuv!==undefined){renderNote(j);if(prevPhase==='boil'&&!j.phase&&j.boiled)toast('✓ 烧水完成');prevPhase=j.phase||'';}  // 亲眼看到烧水结束才弹一次
   if(j.heap!==undefined){var used=Math.max(0,81920-j.heap),mp=Math.round(used/81920*100);memTxt.textContent='已用 '+Math.round(used/1024)+' KB / 80 KB · 剩余 '+Math.round(j.heap/1024)+' KB（'+(100-mp)+'%）';memBar.style.width=mp+'%';memBar.style.background=mp>85?'var(--red)':(mp>70?'var(--warn)':'var(--grn)');}
-  if(j.rd!==undefined){rdTxt.textContent='信号 '+(j.rd?'高':'低')+' · 开机以来触发 '+(j.re||0)+' 次';rdTxt.style.color=j.rd?'var(--grn)':'var(--txt3)';}  /* 雷达测试：对着它挥手，信号应变成高、次数增加 */
+  if(j.rd!==undefined){rdTxt.textContent='检测：'+(j.rd?'有人':'无人')+' · 开机以来触发 '+(j.re||0)+' 次';rdTxt.style.color=j.rd?'var(--grn)':'var(--txt3)';}  /* 雷达测试：对着它挥手，信号应变成高、次数增加 */
 }).catch(function(){if(++stFail>=4){live.classList.add('off');liveTxt.textContent='离线'}});}  // 连续 2 秒拿不到状态 → 顶部显示离线
 
 /* ---------- OLED 镜像：拉取显存 → 逐像素绘制（2 倍分辨率） ---------- */
@@ -555,7 +555,7 @@ void handleState()  // /state?token=：状态回显，网页每 500ms 轮询（�
            "{\"heat\":%d,\"kettle\":%d,\"yzuv\":%d,\"servo\":%d,\"voice_muted\":%d,\"beep_muted\":%d,"
            "\"phase\":\"%s\",\"op\":\"%s\",\"lv\":%d,\"remain\":%d,\"over\":%d,\"fault\":%d,\"fseq\":%d,\"heap\":%d,\"boiled\":%d,\"rd\":%d,\"re\":%d,\"ver\":\"%s\"}",
            heat, kettle, yzuv, servo_now, voice_muted ? 1 : 0, beep_muted ? 1 : 0,
-           phase, cur_op.c_str(), cur_op_level, remain, over, fault, fault_seq, (int)ESP.getFreeHeap(), boiled ? 1 : 0, digitalRead(13), radar_edges, FW_VERSION);
+           phase, cur_op.c_str(), cur_op_level, remain, over, fault, fault_seq, (int)ESP.getFreeHeap(), boiled ? 1 : 0, radar_active, radar_edges, FW_VERSION);
   web_server.send(200, "application/json", buf);
 }
 

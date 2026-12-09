@@ -28,7 +28,7 @@ Ticker safety_ticker;  // 兜底抬起定时器，防止舵机持续按压
 
 OneButton KEY2(0, true);     // 按钮2，触发时低电平
 OneButton KEY1(14, true);    // 按钮1
-OneButton KEY13(13, false);  // 雷达，触发时高电平
+// 雷达接 GPIO13，不再用 OneButton：极性自适应采样见 KEY.ino radar_tick()（实测模块平时高、有人时低）
 OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 #define KEY12Pin 12          // 接近开关，用于直接读取引脚电平
 #define KEY22Pin 2           // 烧水指示器(红灯)，触发时低电平
@@ -40,7 +40,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.8.16"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.8.17"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -91,7 +91,14 @@ bool boiled = false;     // 壶里的水是否烧开过（时钟提示"水已烧
 int uvww_max = 36;    // 水位最大值（10档=100%的总放水秒数，EEPROM 地址10，默认36）
 int uvww_didh = 4;                                // 水位低档 ，百分比，最大10档
 int uvww_gcdh = 8;                                // 水位高档 ，百分比，最大10档
-int radar_prev = 0, radar_edges = 0;           // 雷达 KEY13 上次电平 / 开机以来上升沿次数（诊断用）
+// 雷达（GPIO13）极性自适应：开机 3~10 秒稳定期采到的电平视为"无人"，之后变化即"有人"。
+// 实测这个模块平时高电平、检测到人拉低；旧代码按高有效写却碰巧能用（人走开电平回高时触发"长按开始"）。
+// 若换成高有效的模块，这段代码不用改。
+int radar_idle = -1;                   // 无人时电平（-1 = 未学习）
+int radar_active = 0;                  // 当前是否检测到有人（/state.rd）
+int radar_edges = 0;                   // 开机以来触发次数（/state.re）
+unsigned long radar_active_since = 0;  // 本次"有人"开始时刻
+bool radar_fired = false;              // 本次"有人"已触发过
 int default_level = 8;                           // 「默认档位」（EEPROM 地址11，1~10，默认8）：语音"开始自动烧水/开始接水"、云端"打开饮水机"都用它；网页「按键默认档位」行可设
 int uvww_s = (uvww_didh * uvww_max + 5) / 10;  // 将水位档位映射到实际时间（四舍五入，避免截断）
 
@@ -591,8 +598,7 @@ void loop() {
   KEY2.tick();
   KEY1.tick();
   KEY12.tick();
-  KEY13.tick();
-  { int _rd = digitalRead(13); if (_rd && !radar_prev) radar_edges++; radar_prev = _rd; }  // 雷达原始电平采样：上升沿计数（网页调试卡实时显示，用于判断雷达硬件好坏）
+  radar_tick();        // 雷达采样（极性自适应；网页调试卡实时显示 有人/无人 与触发次数）
   RX_su();              //串口接受
   if (!ota_ready && WiFi.status() == WL_CONNECTED) {  // 开机 45 秒内没连上 WiFi 的补启动：连上后再开 OTA，否则永远只能 USB 烧录
     ArduinoOTA.setHostname("Water Add");
