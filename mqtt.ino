@@ -86,7 +86,9 @@ void bemfa_callback(char *topic, byte *payload, unsigned int length)  // 收到�
     bemfa_publish("off");
   } else if (msg == "on") {
     bemfaPct = BEMFA_DEFAULT_LEVEL * 10;
-    if (request_op(BEMFA_DEFAULT_LEVEL, 1, false) == 2) return;  // 壶中可能有水：10 秒内重发同一命令即确认
+    int r = request_op(BEMFA_DEFAULT_LEVEL, 1, false);  // 「打开饮水机」= 默认档（8档）接水+加热
+    if (r == 2) return;             // 壶中可能有水：10 秒内重发同一命令即确认，不回显
+    if (r == 1) { bemfa_publish("off"); return; }  // 被拒绝（确定有水 / 无水壶）：回显保持关闭，米家不误显示"开"
     bemfa_publish_pct(bemfaPct);
   } else {
     int pct = msg.toInt();  // 数字 1~100 = 烧水量百分比
@@ -95,7 +97,9 @@ void bemfa_callback(char *topic, byte *payload, unsigned int length)  // 收到�
       if (level < 1) level = 1;
       if (level > 10) level = 10;
       bemfaPct = level * 10;
-      if (request_op(level, yun_pct_heat, false) == 2) return;  // 模式由网页设置：0=只放水，1=放水+加热
+      int r = request_op(level, yun_pct_heat, false);  // 模式由网页「云端百分比命令」设定：0=只放水，1=放水+加热
+      if (r == 2) return;
+      if (r == 1) { bemfa_publish("off"); return; }
       bemfa_publish_pct(bemfaPct);
     }
   }
