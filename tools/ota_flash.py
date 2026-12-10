@@ -10,6 +10,7 @@ Water Add 编译 / OTA 烧录（ESP8266 / D1 mini）
   python tools/ota_flash.py --flash              # 编译 + OTA 上传 + 等重启 + 验证
   python tools/ota_flash.py --flash -i 192.168.8.143   # 指定设备 IP
   python tools/ota_flash.py --scan               # 只找设备（按网页标题 Water Add），不编译不烧
+  python tools/ota_flash.py --flash --no-build -f build/old-fw/out/esp_Net-5.0-20250425.ino.bin   # 烧指定 bin（旧固件对照实验），不编译
 
 要点（都是实际踩过的坑）：
   1. ESP8266 的 ArduinoOTA 用 UDP 8266 收握手，设备再主动 TCP 连回电脑。
@@ -128,6 +129,37 @@ def verify(ip, pw):
     return False
 
 
+def ping_ok(ip):
+    """Windows ping 一次；回包行含 TTL= 即为通（ESP8266 的 LWIP 默认响应 ICMP）。"""
+    try:
+        r = subprocess.run(['ping', '-n', '1', '-w', '1000', ip], capture_output=True, text=True, encoding='gbk', errors='replace', timeout=5)
+        return 'TTL=' in (r.stdout or '')
+    except Exception:
+        return False
+
+
+def verify_plain(ip, pw):
+    """烧的不是当前源码（如旧固件对照实验）：用 ping 等设备回来，HTTP 只作参考，不作成败判据。"""
+    print('>> 等待设备重启（ping 探测，最多 60 秒）...')
+    got = 0
+    for _ in range(60):
+        time.sleep(1)
+        got = got + 1 if ping_ok(ip) else 0
+        if got >= 3:
+            break
+    if got < 3:
+        print('   设备 60 秒内没有 ping 通 —— 若 USB 还连着，看一下串口；否则检查它是否连上了 WiFi。')
+        return False
+    print('   设备已回来（ping 通）。')
+    try:
+        html = urllib.request.urlopen(f'http://{ip}/', timeout=5).read().decode('utf-8', 'ignore')
+        ok = all(m in html for m in NEW_MARKERS)
+        print(f'   HTTP 页面 {len(html)} 字节，新固件特征：{"✓ 全部命中" if ok else "未命中（烧的是旧固件，符合预期）"}')
+    except Exception:
+        print('   HTTP 无响应（旧固件可能没有网页服务，符合预期）。')
+    return True
+
+
 def main():
     ap = argparse.ArgumentParser(description='Water Add 编译 / OTA 烧录（默认只编译，--flash 才烧）')
     ap.add_argument('-i', '--ip', default=DEFAULT_IP, help=f'设备 IP（默认 {DEFAULT_IP}）')
@@ -135,6 +167,7 @@ def main():
     ap.add_argument('-f', '--file', default=BIN, help='固件 bin（默认 build/cli/WaterAdd.ino.bin）')
     ap.add_argument('--scan', action='store_true', help='只找设备，不编译不烧')
     ap.add_argument('--build', action='store_true', help='已废弃：默认总会编译（保留兼容）')
+    ap.add_argument('--no-build', action='store_true', help='不编译，直接烧 -f 指定的 bin（如烧旧固件做对照实验；验证改为 ping）')
     ap.add_argument('--flash', action='store_true', help='编译后执行 OTA 烧录（不加则只编译）')
     a = ap.parse_args()
     host = lan_ip(a.ip, a.host)
@@ -143,7 +176,8 @@ def main():
         for ip, ver, n in scan(host, a.ip):
             print(f'  找到 {ip}  {ver}  页面 {n} 字节')
         return
-    build()
+    if not a.no_build:
+        build()
     if not a.flash:
         print(f'>> 已编译，未烧录：{a.file}  {os.path.getsize(a.file)} 字节\n   要烧录请加 --flash')
         return
@@ -170,7 +204,7 @@ def main():
     if 'Result: OK' not in out:
         print('   上传已到 100%（设备未回显 Result 行），以后续验证为准')
     print(f'   上传完成，用时 {time.time() - t0:.0f} 秒')
-    ok = verify(a.ip, pw)
+    ok = verify_plain(a.ip, pw) if a.no_build else verify(a.ip, pw)
     sys.exit(0 if ok else 2)
 
 
