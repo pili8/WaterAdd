@@ -36,6 +36,7 @@ python tools/ota_flash.py --scan       # 找设备（默认 IP 192.168.8.143）
 ## 改代码的红线
 - 网页模板留在 PROGMEM + `send_P`；不要用 String 拼整页（曾导致堆溢出、设备失联）。
 - `servo_write()` 不得递归；舵机抬起优先于一切；延时回调先查 `dzji_stopped`。
+- **定时器各司其职**：`jxre_ticker`/`drop_ticker`/`dzji_ticker`/`jiui_ticker` 参与 `op_busy()` 和网页阶段判断，不得借用做延迟语音/延时任务（v4.8.22 修过：借用导致完成后 1.8 秒假"按压中"）；延迟播报用 `voice_ticker`，提示音用 `beep_ticker`/`kbeep_ticker`，显示用 `OLED_ticker`。
 - 编译后看：Flash < 1044 KB、RAM 常驻 ~43%、IRAM 31,549/32,768（96%，不能再涨）。
 - 编译输出里新增的 warning 要查清；已有 4 条老警告是无害的（见 docs/flashing.md）。
 - EEPROM 地址 0–11 已分配（docs/principles.md），新增参数先查表。`default_level`（EEPROM 11）= 「默认档位」：语音"开始自动烧水/开始接水" 和云端"打开饮水机"都用它；`yun_pct_heat`（EEPROM 0）= 云端命令模式，对"打开"和百分比都生效。语音规则：少→低档，多→高档，没说多少→默认，一壶→10 档。`request_op()` 入口统一钳位 1~10。

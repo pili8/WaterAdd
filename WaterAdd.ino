@@ -26,6 +26,7 @@ Ticker jiui_ticker;  // 定时器，计时器显示
 Ticker OLED_ticker;  // 定时器，屏幕显示
 Ticker safety_ticker;  // 兜底抬起定时器，防止舵机持续按压
 Ticker kbeep_ticker;   // 水壶放下时的第二声提示（两短声）
+Ticker voice_ticker;  // 延迟语音播报专用（原来借用 jxre_ticker，会让 op_busy()/网页阶段误判为"按压中" 1~2 秒）
 
 OneButton KEY2(0, true);     // 按钮2，触发时低电平
 OneButton KEY1(14, true);    // 按钮1
@@ -41,7 +42,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.8.21"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.8.22"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -170,8 +171,8 @@ int dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=接水+加热�
   cur_op_start = millis();
   if (yzuv != 0 && jxre != 2 && !(yzuv == 1 && confirmed)) {  // 确定有水 → 拦截；可能有水且未确认 → 拦截（正常应先经 request_op 提示）。只加热不受限
     cur_op = "";  // 未实际执行：清掉操作名，避免之后误记"用户停止"日志、误显示在网页吸顶条
-    if (jxre_ticker.active()) TX_yuyb(4);      // 按压定时器正在用：立即播报，不碰它
-    else jxre_ticker.once_ms_scheduled(1500, []() { TX_yuyb(4); });  // 延迟播报
+    if (voice_ticker.active()) TX_yuyb(4);     // 上一条延迟播报还没出：立即播报，不碰它
+    else voice_ticker.once_ms_scheduled(1500, []() { TX_yuyb(4); });  // 延迟播报（独立定时器，不影响按压状态判断）
     OLED(7, 2000);
     return 1;
   }
@@ -216,7 +217,7 @@ int dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=接水+加热�
   } else {
     // 【无水壶】
     cur_op = "";  // 未实际执行：清掉操作名
-    jxre_ticker.once_ms_scheduled(100, []() {  //延迟播报
+    voice_ticker.once_ms_scheduled(100, []() {  //延迟播报（独立定时器）
       TX_yuyb(5);                               // 请放入水壶
     });
     OLED(5, 2000);
@@ -418,7 +419,7 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
     jiui_ticker.detach();                 // 停止计时器
     tixk(10 * 60, 600, 2 * 1000, 3 + 1, false);  // 长提醒，10分钟后提醒3次
     OLED(3, 3500);                        // 显示烧水完成的图示
-    jxre_ticker.once_ms_scheduled(1800, []() {  //延迟播报
+    voice_ticker.once_ms_scheduled(1800, []() {  //延迟播报（独立定时器：原来借 jxre_ticker，完成后 1.8 秒内网页误显示"按压中"）
       TX_yuyb(3);                               // 已完成烧水
     });
     return;  // 立即结束函数
