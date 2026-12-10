@@ -176,6 +176,17 @@ input[type=number]:focus{border-color:var(--blue)}
 .mem-h span{font-variant-numeric:tabular-nums}
 .mem-b{height:6px;border-radius:3px;background:var(--bd);margin-top:5px;overflow:hidden}
 .mem-b i{display:block;height:100%;width:0;background:var(--grn);border-radius:3px;transition:width .4s}
+/* 调试卡：手动控制锁 + 预设按钮按风险着色 + 状态行 */
+.lockrow{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px;font-size:.8em;color:var(--txt3)}
+input[type=range]{touch-action:pan-y}  /* 滑块：竖划滚屏，横划调值 */
+#ang.locked,.adj.locked .btn,.adj3.locked .btn:not(.pre-safe){opacity:.4;pointer-events:none}
+.pre-safe{background:var(--gs);color:var(--grn);border-color:transparent}
+.pre-water{background:var(--bs);color:var(--blue);border-color:transparent}
+.pre-deep{background:var(--ws);color:var(--warn);border-color:transparent}
+.mem-r{display:flex;justify-content:space-between;align-items:center;font-size:.78em;color:var(--txt3);margin-top:10px;padding-top:10px;border-top:1px dashed var(--bd)}
+.mem-r .lnk{font-size:1.05em}
+.rddot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--txt3);margin-left:5px;vertical-align:middle;transition:background .2s}
+.rddot.on{background:var(--grn);box-shadow:0 0 0 3px var(--gs)}
 /* —— 雷达记录 —— */
 .hrs{display:flex;align-items:flex-end;gap:2px;height:56px;margin:14px 2px 2px}
 .hrs i{flex:1;background:var(--bd2);border-radius:2px 2px 0 0;min-height:2px}
@@ -310,14 +321,15 @@ input[type=number]:focus{border-color:var(--blue)}
 <div class="sect">
 <div class="sh2" onclick="this.parentElement.classList.toggle('open')"><div class="ic" style="background:var(--ws);color:var(--warn)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12l3.5-4.5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></div><div class="if"><div class="nm">调试 · 标定</div><div class="ds">内存与雷达状态 · 舵机控制与角度保存</div></div><span class="cv">▾</span></div>
 <div class="sb">
-<div class="mem"><div class="mem-h"><span>内存</span><span id="memTxt">--</span></div><div class="mem-b"><i id="memBar"></i></div><div class="mem-h" style="margin-top:10px"><span>雷达</span><span id="rdTxt">--</span></div></div>
+<div class="mem"><div class="mem-h"><span>内存</span><span id="memTxt">--</span></div><div class="mem-b"><i id="memBar"></i></div><div class="mem-r"><span>雷达 <i class="rddot" id="rdDot"></i></span><span id="rdTxt">--</span></div><div class="mem-r"><span>壶中水</span><span style="display:flex;align-items:center;gap:10px"><span id="yzTxt">--</span><button class="lnk" onclick="cfYz.style.display='flex'">清除状态</button></span></div></div>
+<div class="lockrow"><span id="lockTxt">手动控制已锁定：滑块和预设不会动舵机</span><div class="sw" id="lockSw" onclick="toggleLock()"></div></div>
 <div class="sv" id="deg">115°</div>
-<input type="range" id="ang" min="0" max="180" step="1" value="115" oninput="go(this.value)">
+<input type="range" id="ang" class="locked" min="0" max="180" step="1" value="115" oninput="deg.textContent=this.value+'°'" onchange="go(this.value)">
 <div class="adj">
 <button class="btn bs2" onclick="rel(-10)">−10</button><button class="btn bs2" onclick="rel(-5)">−5</button><button class="btn bs2" onclick="rel(-1)">−1</button><button class="btn bs2" onclick="rel(1)">+1</button><button class="btn bs2" onclick="rel(5)">+5</button><button class="btn bs2" onclick="rel(10)">+10</button>
 </div>
 <div class="adj3">
-<button class="btn bs2" id="btnUp" onclick="go(CFG.up)">复位 0°</button><button class="btn bs2" id="btnDown" onclick="go(CFG.down)">放水 115°</button><button class="btn bs2" id="btnMax" onclick="go(CFG.downmax)">深压 160°</button>
+<button class="btn bs2 pre-safe" id="btnUp" onclick="go(CFG.up)">复位 0°</button><button class="btn bs2 pre-water" id="btnDown" onclick="go(CFG.down)">放水 115°</button><button class="btn bs2 pre-deep" id="btnMax" onclick="go(CFG.downmax)">深压 160°</button>
 </div>
 <div class="fold-tip" style="margin-top:8px">手动按压超过 总接水秒数 + 10 秒会自动抬起（当前 <span id="capS">46</span> 秒）</div>
 <div class="fold">
@@ -333,6 +345,7 @@ input[type=number]:focus{border-color:var(--blue)}
 
 <div class="cf-o" id="cfReset" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>⚠️ 恢复出厂设置</h3><p>舵机角度、按键档位、定时烧水、<br>夜间静音、屏幕样式全部恢复默认<br><br>使用日志和烧水统计不受影响</p><div class="cf-b"><button class="btn" onclick="cfReset.style.display='none'">取消</button><button class="btn bd2" onclick="cfReset.style.display='none';doReset()">确认恢复</button></div></div></div>
 <div class="cf-o" id="cfClear" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>⚠️ 清除所有记录</h3><p>烧水统计和使用日志将被清空<br>烧水预估将重置为默认值 5 分钟</p><div class="cf-b"><button class="btn" onclick="cfClear.style.display='none'">取消</button><button class="btn bd2" onclick="cfClear.style.display='none';doClear()">确认清除</button></div></div></div>
+<div class="cf-o" id="cfYz" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>🫖 清除壶中水状态</h3><p>仅在水壶传感器失效、且你确认水已倒掉或拿出时使用<br>这会绕过"壶中有水"的防溢出拦截</p><div class="cf-b"><button class="btn" onclick="cfYz.style.display='none'">取消</button><button class="btn bd2" onclick="cfYz.style.display='none';doClearYz()">确认清除</button></div></div></div>
 <div class="cf-o" id="cfRadar" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>📡 清除雷达记录</h3><p>所有经过时间将被清空<br>不影响使用日志和烧水统计</p><div class="cf-b"><button class="btn" onclick="cfRadar.style.display='none'">取消</button><button class="btn bd2" onclick="cfRadar.style.display='none';doClearRadar()">确认清除</button></div></div></div>
 <div class="cf-o" id="cfWater" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>💧 壶中可能有水</h3><p>上次放水中途停止，水壶里可能已经有水<br>继续放水可能溢出</p><div class="cf-b"><button class="btn" onclick="cfWater.style.display='none'">取消</button><button class="btn bd2" onclick="cfWater.style.display='none';cmdConfirm()">继续</button></div></div></div>
 </div>
@@ -356,7 +369,12 @@ function cmdConfirm(){if(pendH<0)return;var h=pendH;pendH=-1;api('/cmd?level='+l
 function stp(){api('/stop').then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
 /* 手动舵机：拖动时节流（120ms 发一次）+ 串行（上一个请求未返回不发下一个，避免乱序乱跳）+ 松手立即发最终值 */
 var setBusy=false,setPend=false,setT=0;
-function go(a){a=Math.min(180,Math.max(0,Math.round(+a||0)));cur=a;deg.textContent=a+'°';ang.value=a;paint(ang);clearTimeout(setT);setT=setTimeout(sendSet,120);}
+var LOCKED=true,lockT=0;
+function applyLock(){lockSw.classList.toggle('on',!LOCKED);lockTxt.textContent=LOCKED?'手动控制已锁定：滑块和预设不会动舵机':'已解锁：60 秒内可手动控制（复位 0° 任何时候可点）';ang.classList.toggle('locked',LOCKED);document.querySelector('.adj').classList.toggle('locked',LOCKED);document.querySelector('.adj3').classList.toggle('locked',LOCKED);}
+function armLock(){if(!LOCKED){clearTimeout(lockT);lockT=setTimeout(function(){LOCKED=true;applyLock();toast('手动控制已自动回锁')},60000)}}
+function toggleLock(){LOCKED=!LOCKED;applyLock();armLock();toast(LOCKED?'已锁定':'已解锁，60 秒内有效')}
+document.addEventListener('visibilitychange',function(){if(document.hidden&&!LOCKED){LOCKED=true;applyLock()}});
+function go(a){var upA=(CFG&&CFG.up!==undefined)?+CFG.up:0;if(LOCKED&&+a!==upA)return toast('手动控制已锁定：点右上开关解锁');armLock();a=Math.min(180,Math.max(0,Math.round(+a||0)));cur=a;deg.textContent=a+'°';ang.value=a;paint(ang);clearTimeout(setT);setT=setTimeout(sendSet,120);}
 function sendSet(){clearTimeout(setT);if(setBusy){setPend=true;return}setBusy=true;api('/set?a='+cur).then(function(r){if(r.status==409)return r.text().then(function(s){toast(s,false)})}).catch(function(){}).then(function(){setBusy=false;if(setPend){setPend=false;sendSet()}});}
 function rel(d){go(cur+d);}
 ang.addEventListener('change',sendSet);
@@ -391,6 +409,7 @@ function loadRadar(){api('/radar').then(function(r){return r.text()}).then(funct
   var mx=Math.max.apply(null,h)||1,bar='';for(i=0;i<24;i++)bar+='<i class="'+(h[i]?'hot':'')+'" style="height:'+Math.round(h[i]/mx*100)+'%"></i>';hrs.innerHTML=bar;
   rlogs.innerHTML=html.length?html.join('<br>'):'暂无记录';
 }).catch(function(){rlogs.textContent='加载失败'});}
+function doClearYz(){api('/clearyzuv').then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
 function doClearRadar(){api('/clearradar').then(function(r){return r.text()}).then(function(s){toast(s);loadRadar()}).catch(function(){toast('网络错误',false)});}
 function clearLog(){cfClear.style.display='flex';}
 function doClear(){api('/clearlog').then(function(r){return r.text()}).then(function(s){toast(s);loadBoil();loadLog()}).catch(function(){toast('网络错误',false)});}
@@ -426,7 +445,8 @@ function tick(){api('/state').then(function(r){return r.json()}).then(function(j
   if(j.phase!==undefined)bar(j);
   if(j.yzuv!==undefined){renderNote(j);if(prevPhase==='boil'&&!j.phase&&j.boiled)toast('✓ 烧水完成');prevPhase=j.phase||'';}  // 亲眼看到烧水结束才弹一次
   if(j.heap!==undefined){var used=Math.max(0,81920-j.heap),mp=Math.round(used/81920*100);memTxt.textContent='已用 '+Math.round(used/1024)+' KB / 80 KB · 剩余 '+Math.round(j.heap/1024)+' KB（'+(100-mp)+'%）';memBar.style.width=mp+'%';memBar.style.background=mp>85?'var(--red)':(mp>70?'var(--warn)':'var(--grn)');}
-  if(j.rd!==undefined){rdTxt.textContent='原始电平 '+(j.rd?'高（有人）':'低（无人）')+' · 开机以来触发 '+(j.re||0)+' 次';rdTxt.style.color=j.rd?'var(--grn)':'var(--txt3)';}  /* 雷达测试：对着它挥手，信号应变成高、次数增加 */
+  if(j.rd!==undefined){rdTxt.textContent='原始电平 '+(j.rd?'高（有人）':'低（无人）')+' · 开机以来触发 '+(j.re||0)+' 次';rdTxt.style.color=j.rd?'var(--grn)':'var(--txt3)';rdDot.className='rddot'+(j.rd?' on':'');}
+  if(j.yzuv!==undefined)yzTxt.textContent=j.yzuv==2?(j.boiled?'已烧开':'有水'):(j.yzuv==1?'可能有水':'无水');  /* 雷达测试：对着它挥手，信号应变成高、次数增加 */
 }).catch(function(){if(++stFail>=4){live.classList.add('off');liveTxt.textContent='离线'}});}  // 连续 2 秒拿不到状态 → 顶部显示离线
 
 /* ---------- OLED 镜像：拉取显存 → 逐像素绘制（2 倍分辨率） ---------- */
@@ -458,7 +478,7 @@ function bindSimKey(el,btn){
   el.addEventListener('contextmenu',function(e){e.preventDefault()});  // 长按不弹系统菜单
 }
 /* ---------- 启动 ---------- */
-function start(){tick();setInterval(function(){if(!document.hidden)tick();},500);loadSch();loadBoil();loadLog();loadRadar();startMirror();bindSimKey(wk1,1);bindSimKey(wk2,2);loadCfg();paint(lv);}  // 页面在后台时不轮询，多开网页零开销
+function start(){tick();setInterval(function(){if(!document.hidden)tick();},500);loadSch();loadBoil();loadLog();loadRadar();startMirror();bindSimKey(wk1,1);bindSimKey(wk2,2);loadCfg();paint(lv);applyLock();}  // 页面在后台时不轮询，多开网页零开销
 /* 登录：回车或点解锁都走这里。失败时给出可见提示（红字 + 输入框抖动），不再只清空输入框 */
 function login(){T=(pw.value||'').trim();if(!T){pinMsg.textContent='请输入密码';return}btnLogin.textContent='验证中…';btnLogin.disabled=true;pinMsg.textContent='';api('/state').then(function(r){btnLogin.textContent='解锁';btnLogin.disabled=false;if(r.ok){localStorage.wa_t=T;gate.style.display='none';app.style.display='';start();}else{pw.classList.add('error');setTimeout(function(){pw.classList.remove('error')},400);pw.value='';pinMsg.textContent='密码错误';}}).catch(function(){btnLogin.textContent='解锁';btnLogin.disabled=false;pinMsg.textContent='连不上设备，请检查 WiFi'});}
 if(T){api('/state').then(function(r){if(r.ok){gate.style.display='none';app.style.display='';start();}}).catch(function(){});}
@@ -591,6 +611,15 @@ void handleRadar()  // /radar?token=：雷达记录原文（每行 "[MM-DD 周X]
 {
   if (!web_auth()) return;
   web_server.send(200, "text/plain; charset=utf-8", radar_read());
+}
+
+void handleClearYz()  // /clearyzuv?token=：调试应急——水壶传感器失效时手动清除壶中水状态（走与真实拿出水壶完全相同的路径 dzji_up(4)）
+{
+  if (!web_auth()) return;
+  if (op_busy()) { web_server.send(409, "text/plain", "操作进行中，请先停止"); return; }
+  log_event("调试：手动清除壶中水状态");
+  dzji_up(4);
+  web_server.send(200, "text/plain", "壶中水状态已清除");
 }
 
 void handleClearRadar()  // /clearradar?token=：只清雷达记录，不动使用日志和烧水统计
@@ -847,6 +876,7 @@ void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设�
   web_server.on("/clearlog", handleClearLog);
   web_server.on("/radar", handleRadar);
   web_server.on("/clearradar", handleClearRadar);
+  web_server.on("/clearyzuv", handleClearYz);
   web_server.on("/mute", handleMute);
   web_server.on("/screen", handleScreen);
   web_server.on("/cfg", handleCfg);
