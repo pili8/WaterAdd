@@ -25,6 +25,7 @@ Ticker tixk_ticker;  // 定时器，提醒
 Ticker jiui_ticker;  // 定时器，计时器显示
 Ticker OLED_ticker;  // 定时器，屏幕显示
 Ticker safety_ticker;  // 兜底抬起定时器，防止舵机持续按压
+Ticker kbeep_ticker;   // 水壶放下时的第二声提示（两短声）
 
 OneButton KEY2(0, true);     // 按钮2，触发时低电平
 OneButton KEY1(14, true);    // 按钮1
@@ -40,7 +41,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.8.20"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.8.21"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°

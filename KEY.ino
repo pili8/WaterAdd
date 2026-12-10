@@ -95,23 +95,30 @@ void attachDuringLongPressKEY2() {  //长按保持：蜂鸣反馈
 }
 
 //=========================按键KEY12，烧水壶=========================================
+// 水壶提示音：拿起一声、放下两声，便于听感区分；都受蜂鸣静音/夜间静音控制（走 beep_raw 前先查 beep_muted）
+void kettle_beep(bool placed) {
+  if (beep_muted) return;
+  beep_raw(80);
+  if (placed) kbeep_ticker.once_ms_scheduled(220, []() { if (!beep_muted) beep_raw(80); });
+}
+
 //长按开始，水壶放下
 void attachLongPressStart12() {
-  bool is_bounce = (millis() - last_kettle_event < 3000);  // 3秒内重复触发，认为是抖动
+  bool is_bounce = (millis() - last_kettle_event < 1000);  // 1 秒内重复触发才算抖动（开关本身抖动已由 800ms 去抖过滤；原来 3 秒会把"拿起后马上放回"的提示音吞掉）
   last_kettle_event = millis();
   if (!is_bounce) {
-    beep(100);
+    kettle_beep(true);  // 放下：两声
   }
   OLED(5, 1000);  //显示(停留xx毫秒)，1计时，2取消，3提醒，4图示，5,烧水壶,6加热
 }
 
 //长按结束，水壶拿出
 void attachLongPressStop12() {
-  bool is_bounce = (millis() - last_kettle_event < 3000);
+  bool is_bounce = (millis() - last_kettle_event < 1000);
   last_kettle_event = millis();
   dzji_up(4);  // 水壶移开：舵机抬起复位，清壶中水状态（状态同步必须执行）
   if (!is_bounce) {
-    beep(100);
+    kettle_beep(false);  // 拿起：一声
   }
 }
 
