@@ -35,9 +35,9 @@ void showClock(bool from_radar) {
   }
   // 续命：无论刚画还是已亮着，都重置 10 秒灭屏定时器
   OLED_ticker.detach();
-  OLED_ticker.once_ms_scheduled(10000, []() {
+  OLED_ticker.once_ms_scheduled(10000, []() {  // 10 秒后灭屏：只在操作进行中才保留画面；提醒等待期（tixk 长达 10 分钟）不应阻止灭屏，否则烧水后短按一次屏幕会亮十分钟
     clock_on_screen = false;
-    if (!work_busy()) {
+    if (!op_busy()) {
       u8g2.clearBuffer();
       u8g2.sendBuffer();
     }
