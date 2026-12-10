@@ -40,7 +40,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.8.19"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.8.20"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -131,11 +131,12 @@ bool work_busy()  // 忙碌勿扰：操作进行中 或 完成提醒响铃中（
   return op_busy() || tixk_ticker.active();
 }
 
-int short_press()  // 短按统一逻辑（物理键与网页 /key 共用）：1=已停止操作，2=已静音提醒（不改壶中水状态），0=显示时钟
+int short_press()  // 短按统一逻辑（物理键与网页 /key 共用）：1=已抬起舵机，2=已静音提醒（不改壶中水状态），0=显示时钟
 {
-  if (op_busy()) { dzji_up(2); return 1; }
-  if (tixk_ticker.active()) { tixk_ticker.detach(); lwda = 1; return 2; }  // 提醒响铃中按一下 = 只关铃声
-  showClock(false); return 0;
+  // 急停语义：操作进行中，或舵机不在 0°（手动调试按压）→ 一律立即抬起。物理键是唯一不依赖网络的"松开舵机"，任何状态都必须生效
+  if (op_busy() || servo_now != up) { dzji_up(2); return 1; }
+  if (tixk_ticker.active()) { tixk_ticker.detach(); lwda = 1; return 2; }  // 提醒响铃中按一下 = 只关铃声（此时舵机已在 0°）
+  showClock(false); return 0;  // 舵机在 0° 且无操作 → 才显示时钟
 }
 
 unsigned long web_last_hit = 0;  // 最近一次局域网客户端访问网页/接口的时刻（MQTT 僵尸检测：有人能访问 = 局域网是通的）
