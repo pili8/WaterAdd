@@ -2,23 +2,32 @@
 
 unsigned long last_kettle_event = 0;  // 上次水壶事件时间戳，用于 KEY12 抖动保护
 
-// 时钟显示（短按/雷达共用）：三层防闪机制——续命 + 冷却 + 按键豁免
-// ① 屏幕已亮 → 只重置 10 秒定时器（不重画，人在旁边常亮不闪）
-// ② 雷达触发时冷却 60 秒（灭屏后 60 秒内不再亮，防 30 秒一闪）
-// ③ 短按按键不受冷却限制（主动看时间随时可以）
+// ---------- 屏幕点亮规则（短按 / 雷达共用，2026-12-11 定稿）----------
+// · 到就亮：屏幕灭着时来了触发（短按或雷达）→ 点亮；人在附近活动 → 只续命不重绘（不闪）
+// · 时钟 15 秒；壶里有烧开过的水 → 每次点亮先显示喝水图标 5 秒，再显示时钟（图标不续命）
+// · 防烧屏：一次连续点亮满 60 秒强制熄灭；之后要安静 ≥30 秒（人走了）才会再亮。正常超时熄灭不受此限
+// · 雷达触发 = 模块高电平持续 0.8s 的上升沿；人在动时每 2~3 秒一次，所以"灭"必然意味着 ≥15 秒没人动
+const unsigned long CLOCK_SEC = 15, ICON_SEC = 5, SCREEN_MAX_MS = 60000UL, QUIET_AFTER_CAP_MS = 30000UL;
+unsigned long icon_until = 0;         // 图标阶段截止时刻（按时间判断：即使被别的画面打断，5 秒后也自动失效，不会卡住雷达）
+bool screen_capped = false;           // 因连续亮满上限被强制熄灭，等待安静期
+unsigned long screen_lit_since = 0;   // 本次点亮开始时刻（跨"图标→时钟"连续计算）
+unsigned long screen_off_at = 0;      // 最近熄灭时刻
+unsigned long last_radar_ms = 0;      // 最近雷达触发时刻
 // bool clock_on_screen 声明在 WaterAdd.ino（拼接顺序：主文件在前，KEY.ino 的变量对主文件不可见）
-unsigned long radar_cooldown_until = 0; // 雷达冷却截止时间（millis）
-const unsigned long RADAR_COOLDOWN = 60000; // 60 秒冷却
 
-void showClock(bool from_radar) {
-  if (from_radar) {
-    // 雷达触发：检查冷却期
-    if (millis() < radar_cooldown_until) return;
-    radar_cooldown_until = millis() + RADAR_COOLDOWN;
-  }
+void screenOff() {
+  OLED_ticker.detach();  // 清掉可能残留的灭屏/切图定时器，防止它到点误杀下一次点亮
+  clock_on_screen = false;
+  screen_off_at = millis();
+  u8g2.clearBuffer();
+  u8g2.sendBuffer();
+}
+
+void showClock() {  // 时钟阶段：灭着→画；亮着→续命；续命时若已连续亮满上限→强制熄灭
+  if (op_busy()) return;  // 操作进行中屏幕归倒计时/烧水画面，时钟不参与（防止迟到的切图回调把时钟画到倒计时上）
   if (!ntp_is_valid()) return;  // 没有网络时间就不显示
-
   if (!clock_on_screen) {
+    screen_capped = false;
     // 屏幕没亮 → 画时钟
     u8g2.clearBuffer();
     if (yzuv == 2) {   // 确定有水：烧开过显示"水已烧好"，冷水显示"壶中有水"
@@ -32,16 +41,47 @@ void showClock(bool from_radar) {
     u8g2.print(ts);
     u8g2.sendBuffer();
     clock_on_screen = true;
+    screen_lit_since = millis();
+  } else if (millis() - screen_lit_since >= SCREEN_MAX_MS) {
+    screen_capped = true;  // 连续亮满 60 秒：强制熄灭，等安静期
+    screenOff();
+    return;
   }
-  // 续命：无论刚画还是已亮着，都重置 10 秒灭屏定时器
+  // 续命：无论刚画还是已亮着，都重置 15 秒灭屏定时器
   OLED_ticker.detach();
-  OLED_ticker.once_ms_scheduled(10000, []() {  // 10 秒后灭屏：只在操作进行中才保留画面；提醒等待期（tixk 长达 10 分钟）不应阻止灭屏，否则烧水后短按一次屏幕会亮十分钟
-    clock_on_screen = false;
-    if (!op_busy()) {
-      u8g2.clearBuffer();
-      u8g2.sendBuffer();
-    }
+  OLED_ticker.once_ms_scheduled(CLOCK_SEC * 1000, []() {  // 15 秒后灭屏：只在操作进行中才保留画面
+    if (!op_busy()) screenOff();
+    else { clock_on_screen = false; screen_off_at = millis(); }
   });
+}
+
+void lightScreen(bool from_radar) {  // 短按 / 雷达的统一入口
+  if (millis() < icon_until) {  // 图标阶段：雷达不续命（5 秒后自然切时钟）；短按 = 立即切到时钟看时间
+    if (from_radar) return;
+    unsigned long s = screen_lit_since;
+    clock_on_screen = false;
+    showClock();
+    screen_lit_since = s;
+    return;
+  }
+  if (from_radar && screen_capped && millis() - screen_off_at < QUIET_AFTER_CAP_MS) return;  // 强制熄灭后：安静 30 秒才再亮
+  if (yzuv == 2 && boiled && !clock_on_screen) {
+    // 新的一次点亮 + 有烧开过的水 → 先喝水图标 5 秒，再时钟（同一次点亮，连续计时）
+    screen_capped = false;
+    icon_until = millis() + ICON_SEC * 1000;
+    OLED(10, ICON_SEC * 1000);  // OLED() 内部会清 clock_on_screen 并排一个 5 秒清屏，下面把它改成"切时钟"
+    clock_on_screen = true;
+    screen_lit_since = millis();
+    OLED_ticker.once_ms_scheduled(ICON_SEC * 1000, []() {
+      if (op_busy()) return;  // 图标期间启动了接水/烧水：屏幕归操作画面，不再切时钟
+      unsigned long s = screen_lit_since;
+      clock_on_screen = false;  // 让 showClock 重画时钟
+      showClock();
+      screen_lit_since = s;  // 保留本次点亮的起点（连续亮上限跨图标/时钟计算）
+    });
+    return;
+  }
+  showClock();
 }
 
 //=========================按键1=========================================
@@ -130,19 +170,10 @@ void attachLongPressStop12() {
 void attachLongPressStart13() {
   if (millis() < 10000) return;  // 开机 10 秒内：雷达模块上电会输出一段高电平，不算有人（原来每次开机/烧录后都会多记一条）
   if (op_busy()) return;         // 操作进行中，雷达不干扰（完成提醒响铃中仍可亮屏看时钟）
+  last_radar_ms = millis();
   radar_edges++;
-  radar_log();                   // 有人经过 → 记一笔（独立模块：60 秒门限、NTP 无效不记）
-  if (yzuv == 2 && lwda == 1) {  // 确定有水（烧好过）+ 允许雷达 → 先显示喝水提醒图标 8 秒
-    OLED(10, 8000);
-    lwda = 0;
-    tixk(20, 50, 50, 0, false);  // 20 秒后重新允许雷达（num=0 不响铃）
-    OLED_ticker.once_ms_scheduled(8000, []() {  // 8 秒后图标结束 → 显示时间（冷却检查在 showClock 里）
-      showClock(true);
-    });
-  } else {
-    // 其余情况（没水，或有水但提醒图标已显示过）→ 直接显示时间（顶上按水状态提示），带冷却检查
-    showClock(true);
-  }
+  radar_log();           // 有人经过 → 记一笔（独立模块：60 秒门限、NTP 无效不记）
+  lightScreen(true);     // 灭着→亮（有烧开的水先图标 5 秒）；亮着→续命；强制熄灭后需安静 30 秒
 }
 
 //长按结束

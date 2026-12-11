@@ -42,7 +42,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.8.25"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.8.26"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -85,7 +85,6 @@ int fault = 0;               // 故障标志供网页：0 无，1 持续加热�
 int fault_seq = 0;           // 故障提醒序号：每次紧急蜂鸣 +1，网页据此在"知道了"后重新弹出
 unsigned long fault_alarm_at = 0;  // 上次紧急蜂鸣时刻（每 5 分钟重复）
 unsigned long servo_down_since = 0;  // 舵机离开 0° 的时刻（loop 第二道保险用）
-bool lwda = 0;     //是否允许雷达开始工作
 bool ota_ready = false;  // OTA 服务是否已启动（开机 45 秒内没连上 WiFi 时，在 loop 里连上后补启动）
 bool clock_on_screen = false;  // 时钟正在显示（声明在这里：WaterAdd.ino 在拼接顺序最前，KEY.ino 也要用）
 bool boiled = false;     // 壶里的水是否烧开过（时钟提示"水已烧好"/"壶中有水"）
@@ -137,8 +136,8 @@ int short_press()  // 短按统一逻辑（物理键与网页 /key 共用）：1
 {
   // 急停语义：操作进行中，或舵机不在 0°（手动调试按压）→ 一律立即抬起。物理键是唯一不依赖网络的"松开舵机"，任何状态都必须生效
   if (op_busy() || servo_now != up) { dzji_up(2); return 1; }
-  if (tixk_ticker.active()) { tixk_ticker.detach(); lwda = 1; return 2; }  // 提醒响铃中按一下 = 只关铃声（此时舵机已在 0°）
-  showClock(false); return 0;  // 舵机在 0° 且无操作 → 才显示时钟
+  if (tixk_ticker.active()) { tixk_ticker.detach(); return 2; }  // 提醒响铃中按一下 = 只关铃声（此时舵机已在 0°）
+  lightScreen(false); return 0;  // 舵机在 0° 且无操作 → 才显示时钟（有烧开的水先图标 5 秒）
 }
 
 unsigned long web_last_hit = 0;  // 最近一次局域网客户端访问网页/接口的时刻（MQTT 僵尸检测：有人能访问 = 局域网是通的）
@@ -483,8 +482,7 @@ void tixk(int s, int ms, int intv, int num, bool force) {  // xx秒后开始提�
       } else {
         //响铃之后
         tixk_ticker.detach();
-        lwda = 1;  //允许雷达开始工作
-      }
+          }
     });
   });
 }
