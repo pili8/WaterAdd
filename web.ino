@@ -541,7 +541,7 @@ input[type=range]{touch-action:pan-y}
 
 <script>
 var $=function(id){return document.getElementById(id)};
-var T='',D={},SESS=[],BOILS=[],SELX='',lastFseq=-1,faultAck=false,boilBusy=false;
+var T='',D={max:36},SESS=[],BOILS=[],SELX='',lastFseq=-1,faultAck=false,boilBusy=false;
 var ACT_SET=[{c:[21,128,61],h:'#15803D'},{c:[124,58,237],h:'#7C3AED'},{c:[180,83,9],h:'#B45309'}],actIdx=0;
 var BOIL_SET=['#1E88E5','#15803D','#EA580C'],boilIdx=0,ACT_RGB=ACT_SET[0].c;
 var DROP='<em><svg viewBox="0 0 10 14"><path d="M5 .6C5 .6 1.2 6.2 1.2 9.2a3.8 3.8 0 0 0 7.6 0C8.8 6.2 5 .6 5 .6z" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></svg></em>';
@@ -621,9 +621,10 @@ function drawOLED(u8){
 }
 
 /* ---------- 控制 ---------- */
-function cmd(heat){api('/cmd?heat='+heat+'&level='+(D.selLvl||$('lvl').value)+(heat==1?'&confirm=0':'')).then(function(r){return r.text()}).then(function(t){
+var pendHeat=1;
+function cmd(heat){pendHeat=heat;api('/cmd?heat='+heat+'&level='+$('lvl').value+'&confirm=0').then(function(r){return r.text()}).then(function(t){
   if(/可能有水/.test(t)){$('cfWater').style.display='flex'}else toast(t);tick()})}
-function cmdConfirm(){api('/cmd?heat=1&level='+($('lvl').value)+'&confirm=1').then(function(r){return r.text()}).then(function(t){toast(t);tick()})}
+function cmdConfirm(){api('/cmd?heat='+pendHeat+'&level='+$('lvl').value+'&confirm=1').then(function(r){return r.text()}).then(function(t){toast(t);tick()})}
 function doStop(){api('/stop').then(function(r){return r.text()}).then(function(t){toast(t||'已停止');tick()})}
 function doMute(btn,name){var muted=btn.classList.contains('on');var q=(name==='语音')?'voice':'beep';
   api('/mute?dev='+q+'&muted='+(muted?0:1)).then(function(){btn.classList.toggle('on');toast(name+(muted?'已开启':'已静音'))})}
@@ -634,7 +635,7 @@ function schMode(m){if(m===0){api('/schedule?h=-1&m=0').then(function(){toast('�
 function webSet(a){a=Math.max(0,Math.min(180,+a||0));$('dbg').value=a;$('dbgDeg').textContent=a+'°';
   api('/set?a='+a).then(function(){syncKeyLbl();tick()})}
 function syncKeyLbl(){paint($('dbg'))}
-function saveLevels(){api('/setlevel?low='+$('k1').value+'&high='+$('k2').value+'&dev=3&token='+encodeURIComponent(T)).then(function(){toast('已保存：KEY1 '+$('k1').value+' 档 / KEY2 '+$('k2').value+' 档')});updSetSum()}
+function saveLevels(){if(+$('k2').value<=+$('k1').value){toast('高档必须大于低档');return}api('/setlevel?low='+$('k1').value+'&high='+$('k2').value+'&default='+$('k3').value).then(function(r){return r.text()}).then(function(t){toast(/参数无效/.test(t)?t:('已保存：KEY1 '+$('k1').value+' / KEY2 '+$('k2').value+' / 默认 '+$('k3').value+' 档'))});updSetSum()}
 function saveServo(){api('/setservo?down='+$('calA').value+'&max='+$('calB').value).then(function(){toast('接水角 '+$('calA').value+'° / 深压角 '+$('calB').value+'° 已保存');loadCfg()})}
 function saveMaxWater(){api('/setmaxwater?s='+$('calT').value).then(function(){toast('总接水秒数 '+$('calT').value+' 秒已保存');loadCfg()})}
 function doClear(){api('/clearlog').then(function(){toast('记录已清除');loadLogs()})}
@@ -649,6 +650,7 @@ document.addEventListener('click',closeMenu);
 
 /* ---------- 记录 ---------- */
 var WD=['日','一','二','三','四','五','六'];
+function lastDays(k){var out=[];for(var i=k-1;i>=0;i--){var d=new Date();d.setDate(d.getDate()-i);out.push(p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+WD[d.getDay()])}return out}
 function curDayKey(){var d=new Date();return p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+WD[d.getDay()]}
 function dkeyFrom(md){var d=new Date(),m=d.getMonth()+1,day=d.getDate();return p2(m)+'-'+p2(day)}
 function mins(hm){return (+hm.slice(0,2))*60+ +hm.slice(3)}
@@ -693,9 +695,9 @@ function trackHTML(d){var tl='';
   return tl}
 function activityRender(){
   var days=[];SESS.forEach(function(x){if(days.indexOf(x.d)<0)days.push(x.d)});
-  var tk=curDayKey(),today=(days.indexOf(tk)>=0?tk:(days[days.length-1]||'')),sel=SELX||today;
+  var tk=curDayKey(),today=(days.indexOf(tk)>=0?tk:(days[days.length-1]||'')),sel=(SELX&&days.indexOf(SELX)>=0)?SELX:today;
   var g='',hx='<span></span>';for(var h=0;h<24;h++)hx+='<span>'+(h%6===0?h:'')+'</span>';
-  days.slice(-7).forEach(function(d){
+  lastDays(7).forEach(function(d){
     g+='<div class="hrow'+(d===sel?' sel':'')+'" data-d="'+d+'"><span class="dl">'+d.slice(-1)+'</span>';
     for(var h=0;h<24;h++){var t=hourStat(d,h),ga=Math.min(1,t.m/45);
       g+='<i data-d="'+d+'" style="'+(ga?'background:rgba('+ACT_RGB.join(',')+','+(0.15+ga*0.85).toFixed(2)+')':'')+'" title="'+d+' '+h+':00 · 活动 '+t.m+' 分钟 · 烧水 '+t.c+' 次">'+(t.c?DROP:'')+(t.c>1?DROP:'')+'</i>'}
@@ -707,8 +709,9 @@ function activityRender(){
   $('xt').innerHTML=trackHTML(sel);
   var bt=BOILS.filter(function(b){return b.d===today}).length;
   $('bSum').textContent='今日 '+bt+' 次';
-  $('bWeek').textContent=BOILS.length+' 次';
-  $('bToday').textContent=(BOILS.length/7).toFixed(1)+' 次';
+  var k7=lastDays(7),b7=BOILS.filter(function(b){return k7.indexOf(b.d)>=0});
+  $('bWeek').textContent=b7.length+' 次';
+  $('bToday').textContent=(b7.length/7).toFixed(1)+' 次';
   $('bLast').textContent=BOILS.length?hhmm(BOILS[BOILS.length-1].m):'--';
   var tst=SESS.filter(function(x){return x.d===today&&x.k==='S'}),tps=SESS.filter(function(x){return x.d===today&&x.k==='P'}),tmt=tst.reduce(function(a,x){return a+x.e-x.s},0);
   $('rSum').textContent='今日 '+fmtMin(tmt)+' · 路过 '+tps.length+' 次';
@@ -723,7 +726,7 @@ function activityRender(){
     rows.push('<span class="day"><b>['+d+']</b> '+ss.length+' 段停留 · '+fmtMin(mm)+' · 路过 '+pp.length+' 次<span class="tm">'+xs.map(function(x){return x.k==='S'?'<b>'+hhmm(x.s)+'–'+hhmm(x.e)+'</b>':hhmm(x.s)}).join(' &nbsp;')+'</span></span>')});
   $('rlogs').innerHTML=rows.join('<br>')||'暂无记录';
   var bl=BOILS.filter(function(b){return b.d===sel});
-  $('logs').textContent=logText||'暂无记录';
+  $('logs').textContent=logText?logText.split('\n').filter(function(x){return x.trim()}).reverse().join('\n'):'暂无记录';
 }
 var logText='';
 function dl(name,text){var b=new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
@@ -764,7 +767,7 @@ function loadCfg(){api('/cfg').then(function(r){return r.json()}).then(function(
 
 /* ---------- 轮询 ---------- */
 function tick(){
-  api('/state').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+  api('/state').then(function(r){if(r.status===401||r.status===403){needAuth();throw 0}if(!r.ok)throw 0;return r.json()}).then(function(j){
     D=j;renderState();
   }).catch(function(){});
   api('/screen').then(function(r){return r.arrayBuffer()}).then(function(ab){drawOLED(new Uint8Array(ab))}).catch(function(){});
@@ -1187,7 +1190,11 @@ void handleCfg()  // /cfg?token=：返回当前生效参数（前端填充按钮
              ",\"high\":" + String(uvww_gcdh) +
              ",\"default\":" + String(default_level) +
              ",\"style\":" + String(cnt_style) +
-             ",\"pmode\":" + String(yun_pct_heat) + "}";
+             ",\"pmode\":" + String(yun_pct_heat) +
+             ",\"sched\":" + String(schedule_hour < 0 ? -1 : (schedule_hour * 60 + schedule_min)) +
+             ",\"once\":" + String(schedule_once ? 1 : 0) +
+             ",\"night\":" + String(night_mode ? 1 : 0) +
+             ",\"ratio\":" + String(boil_avg_ratio / 10.0, 1) + "}";
   web_server.send(200, "application/json", s);
 }
 

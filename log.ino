@@ -140,33 +140,9 @@ void radar_log() {
   if (f.size() > 81920) truncate_keep_half("/radar.txt", 40960);  // 约 1 个月（每行约 20B）
 }
 
-String radar_read() {  // 网页只统计近 7 天 / 最多几十天，最多读末尾 6KB
-  if (!fs_ready) return "文件系统未就绪";
-  File f = LittleFS.open("/radar.txt", "r");
-  if (!f) return "暂无记录";
-  if (f.size() > 6144) f.seek(f.size() - 6144);
-  String s;
-  s.reserve(f.available() + 1);
-  while (f.available()) s += (char)f.read();
-  f.close();
-  return s;
-}
 
 void radar_clear() {
   if (fs_ready) LittleFS.remove("/radar.txt");
 }
 
 // ===== 读取日志 =====
-String log_read() {
-  if (!fs_ready) return "文件系统未就绪";
-  File f = LittleFS.open("/log.txt", "r");
-  if (!f) return "暂无记录";
-  if (f.size() > 3072) {
-    f.seek(f.size() - 3072);
-  }
-  String s;
-  s.reserve(f.available() + 1);  // 按实际要读的字节数预分配（而非文件总大小），避免大日志挤爆堆
-  while (f.available()) s += (char)f.read();
-  f.close();
-  return s;
-}
