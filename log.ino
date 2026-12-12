@@ -125,7 +125,7 @@ void truncate_keep_half(const char *path, size_t keep) {
 }
 
 // ===== 雷达记录（独立模块）：每次有人经过追加一行 "[MM-DD 周X] HH:MM" 到 /radar.txt =====
-// 规则：60 秒内重复触发只记一次；NTP 无效不记；操作进行中雷达本身已忽略；超 16KB 截断保留后半段。与 /log.txt、/boil.dat 完全独立。
+// 规则：60 秒内重复触发只记一次；NTP 无效不记；操作进行中雷达本身已忽略；超 80KB 截断保留后半段（约 1 个月）。与 /log.txt、/boil.dat 完全独立。
 unsigned long radar_last_ms = 0;
 
 void radar_log() {
@@ -137,7 +137,7 @@ void radar_log() {
   if (!f) return;
   f.print("[" + ntp_date_str() + "] " + ntp_time_str() + "\n");
   f.close();
-  if (f.size() > 16384) truncate_keep_half("/radar.txt", 8192);
+  if (f.size() > 81920) truncate_keep_half("/radar.txt", 40960);  // 约 1 个月（每行约 20B）
 }
 
 String radar_read() {  // 网页只统计近 7 天 / 最多几十天，最多读末尾 6KB

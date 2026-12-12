@@ -605,16 +605,38 @@ void handleSetcnt()  // /setcnt?m=0|1&token=：倒计时样式（EEPROM 持久�
   web_server.send(200, "text/plain", m ? "倒计时样式：分开显示" : "倒计时样式：同屏显示");
 }
 
-void handleLog()  // /log?token=：读取使用记录
+// 分块流式发送文件：内存占用恒定（512B 缓冲），不受文件大小影响
+void send_file_stream(const char *path, const char *mime, const char *empty_text)
 {
-  if (!web_auth()) return;
-  web_server.send(200, "text/plain; charset=utf-8", log_read());
+  if (!fs_ready) { web_server.send(503, "text/plain; charset=utf-8", "文件系统未就绪"); return; }
+  File f = LittleFS.open(path, "r");
+  if (!f) { web_server.send(200, mime, empty_text); return; }
+  size_t sz = f.size();
+  web_server.setContentLength(sz);
+  web_server.sendHeader("Cache-Control", "no-store");
+  web_server.send(200, mime, "");
+  WiFiClient c = web_server.client();
+  uint8_t buf[512];
+  while (f.available()) {
+    size_t n = f.read(buf, sizeof(buf));
+    if (n == 0) break;
+    c.write(buf, n);
+    yield();                       // 喂看门狗，大文件也不掉线
+  }
+  f.close();
+  c.flush();
 }
 
-void handleRadar()  // /radar?token=：雷达记录原文（每行 "[MM-DD 周X] HH:MM"，页面按天聚合）
+void handleLog()  // /log?token=：读取使用记录（分块流式，内存恒定）
 {
   if (!web_auth()) return;
-  web_server.send(200, "text/plain; charset=utf-8", radar_read());
+  send_file_stream("/log.txt", "text/plain; charset=utf-8", "暂无记录");
+}
+
+void handleRadar()  // /radar?token=：雷达记录原文（每行 "[MM-DD 周X] HH:MM"，页面按天聚合；分块流式）
+{
+  if (!web_auth()) return;
+  send_file_stream("/radar.txt", "text/plain; charset=utf-8", "暂无记录");
 }
 
 void handleClearYz()  // /clearyzuv?token=：调试应急——水壶传感器失效时手动清除壶中水状态（走与真实拿出水壶完全相同的路径 dzji_up(4)）
