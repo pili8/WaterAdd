@@ -574,12 +574,12 @@ void handleState()  // /state?token=：状态回显，网页每 500ms 轮询（�
     phase = "boil"; uint16_t avg = log_boil_estimate(uvww_s);
     if (avg > 0 && jishi < avg) remain = avg - jishi; else { remain = jishi; over = (avg > 0); }
   }
-  char buf[304];
+  char buf[328];
   snprintf(buf, sizeof(buf),
            "{\"heat\":%d,\"kettle\":%d,\"yzuv\":%d,\"servo\":%d,\"voice_muted\":%d,\"beep_muted\":%d,"
-           "\"phase\":\"%s\",\"op\":\"%s\",\"lv\":%d,\"remain\":%d,\"over\":%d,\"fault\":%d,\"fseq\":%d,\"heap\":%d,\"boiled\":%d,\"rd\":%d,\"re\":%d,\"ver\":\"%s\"}",
+           "\"phase\":\"%s\",\"op\":\"%s\",\"lv\":%d,\"remain\":%d,\"over\":%d,\"fault\":%d,\"fseq\":%d,\"heap\":%d,\"boiled\":%d,\"rd\":%d,\"re\":%d,\"up\":%lu,\"ver\":\"%s\"}",
            heat, kettle, yzuv, servo_now, voice_muted ? 1 : 0, beep_muted ? 1 : 0,
-           phase, cur_op.c_str(), cur_op_level, remain, over, fault, fault_seq, (int)ESP.getFreeHeap(), boiled ? 1 : 0, radar_raw, radar_edges, FW_VERSION);
+           phase, cur_op.c_str(), cur_op_level, remain, over, fault, fault_seq, (int)ESP.getFreeHeap(), boiled ? 1 : 0, radar_raw, radar_edges, (unsigned long)(millis() / 1000UL), FW_VERSION);
   web_server.send(200, "application/json", buf);
 }
 
