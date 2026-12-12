@@ -40,8 +40,12 @@ void ntp_loop() {
 void ntp_request() {
   if (WiFi.status() != WL_CONNECTED) return;
 
-  IPAddress timeServer;
-  if (!WiFi.hostByName(ntp_server, timeServer)) return;
+  static IPAddress timeServer; static bool ntp_resolved = false;
+  if (!ntp_resolved) {
+    if (!WiFi.hostByName(ntp_server, timeServer, 3000)) return;  // 3 秒超时：外网断时不至于每分钟卡 10 秒
+    ntp_resolved = (timeServer[0] != 0);
+  }
+  if (!ntp_resolved) return;
 
   // 发送 NTP 请求（48 字节，前 12 字节有值，其余清零）
   uint8_t packet[48] = {0};

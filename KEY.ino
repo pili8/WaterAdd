@@ -56,7 +56,7 @@ void showClock() {  // 时钟阶段：灭着→画；亮着→续命；续命时
 }
 
 void lightScreen(bool from_radar) {  // 短按 / 雷达的统一入口
-  if (millis() < icon_until) {  // 图标阶段：雷达不续命（5 秒后自然切时钟）；短按 = 立即切到时钟看时间
+  if ((long)(millis() - icon_until) < 0) {  // 图标阶段：雷达不续命（5 秒后自然切时钟）；短按 = 立即切到时钟看时间
     if (from_radar) return;
     unsigned long s = screen_lit_since;
     clock_on_screen = false;
@@ -357,7 +357,7 @@ void RX_su() {  // 串口语音接收（逐字节对齐帧头：丢字节后可�
     if (uart_cmd[0] == 0xaa && uart_cmd[1] == 0x55 && uart_cmd[3] == 0x55 && uart_cmd[4] == 0xaa) {
       switch (uart_cmd[2]) {  // 0x01 cmd to get temp   AA 55 01 55 AA
         case 0x11:            // 语音唤醒：你好饮水机
-          OLED(8, 3000);      // 狗头图案
+          if (!op_busy()) OLED(8, 3000);      // 狗头图案（操作进行中不覆盖操作画面）
           break;
         case 0x00:  // 语音停止
           dzji_up(2);

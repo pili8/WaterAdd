@@ -110,7 +110,8 @@ void truncate_keep_half(const char *path, size_t keep) {
   if (!f2) return;
   if (f2.size() > keep * 2) f2.seek(f2.size() - keep); else { f2.close(); return; }
   File f3 = LittleFS.open("/log.tmp", "w");
-  if (f3) {
+  if (!f3) { f2.close(); return; }   // 建不了临时文件就放弃：绝不能把原文件删了
+  {
     uint8_t buf[256];
     while (f2.available()) {
       size_t n = f2.read(buf, sizeof(buf));

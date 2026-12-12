@@ -42,7 +42,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.9.1"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.9.2"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -164,6 +164,7 @@ int servo_cap_s() { return uvww_max + 10; }  // 舵机绝对上限：离开 0° 
 int dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=接水+加热，2=只加热；返回 0=已开始，1=未执行（被拒绝）
 {
   dzji_stopped = false;  // 新操作开始，清除停止标志
+  if (servo_now != up) servo_write(up);  // 手动按压没归零就启动新操作：先归零，避免第二道保险按旧时刻提前判超时
   bool confirmed = dzji_confirm; dzji_confirm = false;  // 由 request_op 传入："可能有水"状态下用户已二次确认
   cur_op = (jxre == 0 ? "接水" : (jxre == 1 ? "接水+加热" : "只加热"));
   cur_op_level = uvww;
@@ -361,7 +362,7 @@ int request_op(int level, int heat, bool confirmed)  // 返回 0=已开始，1=�
 {
   level = constrain(level, 1, 10);  // 统一钳位：任何入口都不可能越界到 0 或 11 档
   if (yzuv == 1 && heat != 2 && !confirmed) {
-    if (!(confirm_heat == heat && confirm_lv == level && millis() < confirm_until)) {
+    if (!(confirm_heat == heat && confirm_lv == level && (long)(millis() - confirm_until) < 0)) {
       confirm_lv = level; confirm_heat = heat; confirm_until = millis() + 10000UL;
       OLED(7, 3000);            // 第一期：OLED 亮"水壶有水"图标 3 秒
       tixk(0, 120, 400, 3, false);  // + 三短声（第二期补语音）
@@ -369,9 +370,16 @@ int request_op(int level, int heat, bool confirmed)  // 返回 0=已开始，1=�
       return 2;
     }
     confirm_heat = -1;  // 10 秒内第二次同样操作 → 视为确认
+    confirmed = true;   // 关键：把这次执行当作用户已确认，否则 dzji_down 仍会拒绝
   }
   if ((yzuv == 2 && heat != 2) || digitalRead(KEY12Pin) == HIGH) {
-    dzji_down(level, heat);  // 确定有水 / 无水壶：由 dzji_down 拒绝（图标 + 语音），但不打断正在跑的操作
+    if (op_busy()) {  // 正在跑的操作：只提示，绝不进 dzji_down（它会把 cur_op 清空，导致这次烧水记录丢失）
+      OLED(7, 2000);
+      if (voice_ticker.active()) TX_yuyb(4);
+      else voice_ticker.once_ms_scheduled(1500, []() { TX_yuyb(4); });
+    } else {
+      dzji_down(level, heat);  // 空闲时走原路径（图标 + 语音）
+    }
     return 1;
   }
   if (op_busy()) dzji_up(2);
@@ -412,7 +420,7 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
     // 检测到高电平，完成烧水
     yzuv = 2;  // 水烧好了：确定有水
     boiled = true;
-    log_boil_complete(jishi, uvww_s);
+    if (cur_op != "只加热") log_boil_complete(jishi, uvww_s);  // 只加热没有放水，不参与系数学习
     log_complete("烧水完成，烧水" + String(jishi) + "秒（系数" + String(log_boil_avg() / 10.0, 1) + "）");
     jishi = 0;
     jiui_ticker.detach();                 // 停止计时器
@@ -430,7 +438,7 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
     jiui_ticker.detach();  // 停止计时器
     u8g2.clearBuffer();
     u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
-    u8g2.drawUTF8(20, 20, "饮水机故障x");
+    u8g2.drawUTF8(20, 20, "饮水机故障");
     u8g2.drawUTF8(20, 50, "持续在加热!");
     u8g2.sendBuffer();
     fault = 1;  // 供网页告警；加热灯熄灭后由 loop 清除
@@ -621,11 +629,11 @@ void loop() {
           OLED(7, 3000);
         } else {
           cur_op_note = "（定时烧水）";
-          if (schedule_once) {
-            schedule_hour = -1;  // 仅一次：触发后自动关闭
+          int rq = request_op(default_level, 1, false);  // 用「默认档位」，不再固定 8 档
+          if (rq == 0 && schedule_once) {  // 仅一次：真正执行成功后才关闭（被拒绝时保留，明天还能试）
+            schedule_hour = -1;
             eep_save(3, 255);
           }
-          request_op(8, 1, false);  // 高档接水+加热
         }
       }
     }
@@ -647,7 +655,7 @@ void loop() {
       fault_seq++;
       u8g2.clearBuffer();
       u8g2.setFont(u8g2_font_wqy16_t_gb2312a);
-      u8g2.drawUTF8(20, 20, "饮水机故障x");
+      u8g2.drawUTF8(20, 20, "饮水机故障");
       u8g2.drawUTF8(20, 50, "持续在加热!");
       u8g2.sendBuffer();
       tixk(1, 200, 200, 20 + 1, true);
