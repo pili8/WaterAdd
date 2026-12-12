@@ -42,7 +42,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.9.2"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.9.3"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -356,14 +356,14 @@ void dzji_up(int stop)  // 舵机抬起复位：0 完成，1 加热失败，2 �
 }
 
 // 所有"开始接水/烧水/只加热"的入口（物理键、语音、网页、云端、定时）统一走这里
-unsigned long confirm_until = 0; int confirm_lv = 0, confirm_heat = -1;  // "可能有水"的二次确认窗口
+unsigned long confirm_start = 0; int confirm_lv = 0, confirm_heat = -1;  // "可能有水"的二次确认窗口（记起始时刻，比较已过时长）
 
 int request_op(int level, int heat, bool confirmed)  // 返回 0=已开始，1=被拒绝（确定有水/无水壶），2=已提示、等待 10 秒内再次确认
 {
   level = constrain(level, 1, 10);  // 统一钳位：任何入口都不可能越界到 0 或 11 档
   if (yzuv == 1 && heat != 2 && !confirmed) {
-    if (!(confirm_heat == heat && confirm_lv == level && (long)(millis() - confirm_until) < 0)) {
-      confirm_lv = level; confirm_heat = heat; confirm_until = millis() + 10000UL;
+    if (!(confirm_heat == heat && confirm_lv == level && millis() - confirm_start < 10000UL)) {
+      confirm_lv = level; confirm_heat = heat; confirm_start = millis();
       OLED(7, 3000);            // 第一期：OLED 亮"水壶有水"图标 3 秒
       tixk(0, 120, 400, 3, false);  // + 三短声（第二期补语音）
       log_event("壶中可能有水，等待确认");
@@ -605,6 +605,7 @@ void loop() {
   KEY13.tick();
   radar_raw = digitalRead(13);  // 雷达原始电平（仅用于网页诊断显示）
   RX_su();              //串口接受
+  wifi_retry_tick();  // 热点兜底模式下继续尝试连家里 WiFi（连上自动关热点）
   if (!ota_ready && WiFi.status() == WL_CONNECTED) {  // 开机 45 秒内没连上 WiFi 的补启动：连上后再开 OTA，否则永远只能 USB 烧录
     ArduinoOTA.setHostname("Water Add");
     ArduinoOTA.setPassword(OTA_PASSWORD);

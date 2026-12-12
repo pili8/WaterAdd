@@ -8,7 +8,8 @@ unsigned long last_kettle_event = 0;  // 上次水壶事件时间戳，用于 KE
 // · 防烧屏：一次连续点亮满 60 秒强制熄灭；之后要安静 ≥30 秒（人走了）才会再亮。正常超时熄灭不受此限
 // · 雷达触发 = 模块高电平持续 0.8s 的上升沿；人在动时每 2~3 秒一次，所以"灭"必然意味着 ≥15 秒没人动
 const unsigned long CLOCK_SEC = 15, ICON_SEC = 5, SCREEN_MAX_MS = 60000UL, QUIET_AFTER_CAP_MS = 30000UL;
-unsigned long icon_until = 0;         // 图标阶段截止时刻（按时间判断：即使被别的画面打断，5 秒后也自动失效，不会卡住雷达）
+unsigned long icon_start = 0;         // 图标阶段起始时刻
+bool icon_active = false;             // 是否处于图标阶段（到点自然失效，不依赖截止时刻）
 bool screen_capped = false;           // 因连续亮满上限被强制熄灭，等待安静期
 unsigned long screen_lit_since = 0;   // 本次点亮开始时刻（跨"图标→时钟"连续计算）
 unsigned long screen_off_at = 0;      // 最近熄灭时刻
@@ -56,7 +57,7 @@ void showClock() {  // 时钟阶段：灭着→画；亮着→续命；续命时
 }
 
 void lightScreen(bool from_radar) {  // 短按 / 雷达的统一入口
-  if ((long)(millis() - icon_until) < 0) {  // 图标阶段：雷达不续命（5 秒后自然切时钟）；短按 = 立即切到时钟看时间
+  if (icon_active && millis() - icon_start < (unsigned long)ICON_SEC * 1000UL) {  // 图标阶段：雷达不续命（5 秒后自然切时钟）；短按 = 立即切到时钟看时间
     if (from_radar) return;
     unsigned long s = screen_lit_since;
     clock_on_screen = false;
@@ -68,7 +69,7 @@ void lightScreen(bool from_radar) {  // 短按 / 雷达的统一入口
   if (yzuv == 2 && boiled && !clock_on_screen) {
     // 新的一次点亮 + 有烧开过的水 → 先喝水图标 5 秒，再时钟（同一次点亮，连续计时）
     screen_capped = false;
-    icon_until = millis() + ICON_SEC * 1000;
+    icon_start = millis(); icon_active = true;
     OLED(10, ICON_SEC * 1000);  // OLED() 内部会清 clock_on_screen 并排一个 5 秒清屏，下面把它改成"切时钟"
     clock_on_screen = true;
     screen_lit_since = millis();

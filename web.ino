@@ -1205,11 +1205,32 @@ void handleCfg()  // /cfg?token=：返回当前生效参数（前端填充按钮
   web_server.send(200, "application/json", s);
 }
 
+bool ap_fallback = false;  // 是否在用热点兜底
+
+void wifi_retry_tick()  // 热点兜底：每分钟重试连家里 WiFi，连上就关热点
+{
+  if (WiFi.status() == WL_CONNECTED) {
+    if (ap_fallback) {
+      ap_fallback = false;
+      WiFi.softAPdisconnect(true);
+      WiFi.mode(WIFI_STA);
+      log_event("WiFi 已连上，自动关闭热点");
+    }
+    return;
+  }
+  if (!ap_fallback) return;
+  static unsigned long last_try = 0;
+  if (millis() - last_try < 60000UL) return;
+  last_try = millis();
+  WiFi.begin(ssid, password);   // AP_STA 模式下只影响 STA，热点不断
+}
+
 void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设计开机不显示 IP）
 {
   if (WiFi.status() != WL_CONNECTED) {  // 家里 WiFi 连不上时才开热点兜底（此时屏幕提示一次）
-    WiFi.mode(WIFI_AP);
+    WiFi.mode(WIFI_AP_STA);             // 关键：AP+STA 并存，热点照开，同时还能继续连家里 WiFi
     WiFi.softAP("WaterAdd", "wateradd");
+    ap_fallback = true;
     web_oled_ip("AP: WaterAdd", "192.168.4.1");
   }
   web_server.on("/", handleRoot);
