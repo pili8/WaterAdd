@@ -19,46 +19,47 @@
 static const char DEBUG_PAGE[] PROGMEM = R"=====(
 <!DOCTYPE html><html lang="zh"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Water Add</title><style>
-:root{--bg:#FBFAF7;--card:#FFF;--cm:#F0EDE6;--txt:#1F1B17;--txt2:#4A4440;--txt3:#6F6960;--bd:#E5E0D8;--bd2:#D0CABC;--blue:#0061A4;--bs:#E0EDF7;--red:#C2410C;--rs:#FDEBE5;--warn:#B45309;--ws:#FEF3C7;--grn:#15803D;--gs:#E5F8EC;--sw:#C4BEB4;--sh:0 1px 2px rgba(31,27,23,.05)}
+<title>Water Add 网页预览 v2</title><style>
+:root{--act:#15803D;--boil:#1E88E5;--bg:#FBFAF7;--card:#FFF;--cm:#F0EDE6;--txt:#1F1B17;--txt2:#4A4440;--txt3:#6F6960;--bd:#E5E0D8;--bd2:#D0CABC;--blue:#0061A4;--bs:#E0EDF7;--red:#C2410C;--rs:#FDEBE5;--warn:#B45309;--ws:#FEF3C7;--grn:#15803D;--gs:#E5F8EC;--sw:#C4BEB4;--sh:0 1px 2px rgba(31,27,23,.05)}
 body.dark{--bg:#15130F;--card:#1E1B16;--cm:#282420;--txt:#EDEAE4;--txt2:#B5AFA5;--txt3:#8C867C;--bd:#333028;--bd2:#454136;--blue:#6AB4E8;--bs:rgba(106,180,232,.14);--red:#FF8A7A;--rs:rgba(255,138,122,.14);--warn:#F5A623;--ws:rgba(245,166,35,.14);--grn:#5BC98A;--gs:rgba(91,201,138,.14);--sw:#454136;--sh:0 1px 2px rgba(0,0,0,.3)}
 *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{overflow-x:hidden;max-width:100%}
 body{background:var(--bg);color:var(--txt);font-family:-apple-system,'PingFang SC','Segoe UI',sans-serif;font-size:14px;line-height:1.55;padding:0 16px 60px;max-width:440px;margin:0 auto;transition:background .25s,color .25s,padding-bottom .3s;width:100%}
-body.bar .hd{visibility:hidden}  /* 操作条覆盖在标题行的位置：页面不推移、不遮挡其他内容（标题行暂时让位，操作结束恢复） */
-/* 顶部操作条：设备按压/放水/烧水期间出现，覆盖在标题行位置（不推移页面、不遮挡其他内容）；数据来自 /state 的 phase/op/remain */
+body.bar .hd{visibility:hidden}  /* 操作条覆盖在标题行的位置：页面不推移、不遮挡其他内容 */
+/* —— 吸顶状态条（预览新增：需固件 /state 增加 op / remain 字段）—— */
 .topbar{position:fixed;top:0;left:0;right:0;z-index:90;display:flex;justify-content:center;transform:translateY(-110%);transition:transform .3s;pointer-events:none}
 .topbar.show{transform:none;pointer-events:auto}
 .tb-in{display:flex;align-items:center;gap:10px;margin:8px auto 0;width:calc(100% - 32px);max-width:408px;background:var(--card);color:var(--txt);border:1px solid var(--bd);border-radius:12px;padding:8px 8px 8px 14px;box-shadow:0 4px 16px rgba(0,0,0,.14)}
 .tb-in .dot{width:8px;height:8px;border-radius:50%;flex:0 0 8px;background:var(--blue)}
 .tb-in .lb{font-size:.93em;font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.tb-in .cd{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.05em;white-space:nowrap}
+.tb-in .cd{font-variant-numeric:tabular-nums;font-weight:800;font-size:1.05em;letter-spacing:.01em;white-space:nowrap}
 .tb-in .sp{background:var(--red);color:#fff;border:none;border-radius:8px;min-height:34px;padding:0 14px;font-family:inherit;font-weight:700;font-size:.86em;cursor:pointer}
+/* —— 头部 —— */
 .hd{padding:18px 4px 12px;display:flex;align-items:center;justify-content:space-between}
-.hd .t{font-size:1.2em;font-weight:700;display:flex;align-items:center}
-.ver{font-size:.6em;font-weight:600;color:var(--txt3);background:var(--cm);border-radius:6px;padding:2px 7px;margin-left:8px;letter-spacing:.02em;line-height:1.4}  /* 版本角标：低调灰色 */
+.hd .t{font-size:1.2em;font-weight:700}
+.hd .t{display:flex;align-items:center}
+.ver{font-size:.6em;font-weight:600;color:var(--txt3);background:var(--cm);border-radius:6px;padding:2px 7px;margin-left:8px;letter-spacing:.02em;line-height:1.4}
 .hd-r{display:flex;align-items:center;gap:12px}
 .hd .live{display:flex;align-items:center;gap:5px;font-size:.8em;color:var(--txt2)}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--grn)}
-.hd .live.off{color:var(--txt3)}
-.hd .live.off .dot{background:var(--txt3)}
 .tb{width:36px;height:36px;border-radius:10px;border:1px solid var(--bd);background:var(--card);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--txt2);transition:transform .15s,background .15s,color .15s}
 .tb svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .tb:active{transform:scale(.92);background:var(--cm);color:var(--txt)}
 #icoMoon{display:none}
 body.dark #icoSun{display:none}
 body.dark #icoMoon{display:block}
+/* —— 卡片 —— */
 .card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:16px;margin-bottom:12px;box-shadow:var(--sh)}
 .ch{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:36px;padding:0 0 10px;margin-bottom:12px;border-bottom:1px solid var(--bd)}
 .ch .t{font-size:1em;font-weight:700;display:flex;align-items:center;gap:6px}
 .snds{display:flex;align-items:center;gap:6px;flex:0 0 auto}
-/* 语音/蜂鸣：纯图标小方键（无文字）。开 = 淡蓝底蓝图标；关（静音）= 灰底灰图标 + 斜杠 */
 .sbtn{display:flex;align-items:center;justify-content:center;width:32px;height:28px;padding:0;border-radius:9px;border:1px solid transparent;background:var(--bs);cursor:pointer;font-family:inherit;color:var(--blue);transition:all .16s}
 .sbtn svg{width:15px;height:15px;flex:0 0 15px;fill:currentColor;stroke:currentColor}
 .sbtn svg .slash{display:none;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
 .sbtn:active{transform:scale(.92)}
 .sbtn:not(.on){background:var(--cm);border-color:var(--bd);color:var(--txt3)}
 .sbtn:not(.on) svg .slash{display:block}
+/* —— 实时状态 —— */
 .live-grid{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}
 .live-left{grid-column:span 2;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--bd);border-radius:8px;padding:5px;min-height:0}
 #oled{width:100%;max-width:238px;display:block;margin:0 auto;border-radius:4px;background:#000;border:none;image-rendering:pixelated}
@@ -77,21 +78,22 @@ body.dark #icoMoon{display:block}
 .mst.on svg path{fill:var(--ac);stroke:var(--ac)}
 .mst svg .k-hd,.mst svg .k-lid{fill:none;stroke-width:2.2;stroke-linecap:round}  /* 水壶把手/壶盖是开放路径：点亮时只描边，不填充成一坨 */
 .mst.on .v{color:var(--ac)}
-/* 状态提示行：三个格子下方通栏，同一时刻只显示一条（含义 + 下一步）；没有要说的整行隐藏。操作中/故障走顶部条，不在这里 */
+/* 状态提示行：同一时刻只显示一条（含义 + 下一步），没有要说的就整行隐藏；操作中/故障不在这里（走顶部条） */
 .note{display:none;align-items:center;gap:8px;width:100%;margin:9px 0 0;padding:9px 12px;border-radius:8px;font-size:.8em;font-weight:600;line-height:1.4;white-space:nowrap}
 .note.show{display:flex}
 .note.ok{background:var(--gs);color:var(--grn)}
 .note.info{background:var(--ws);color:var(--warn)}
 .note.warn{background:var(--rs);color:var(--red)}
 .note .nic{flex:0 0 auto}
+#cPot{cursor:pointer}
+/* —— 取水烧水 —— */
 .subttl{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:.8em;color:var(--txt2);margin-bottom:8px;font-weight:600}
 .subttl span{color:var(--txt3);font-weight:400;text-align:right}
 .keyrow{display:flex;gap:12px;justify-content:center;align-items:center}
-.keybtn{flex:1;max-width:140px;height:62px;border-radius:14px;border:2px solid var(--bd2);background:linear-gradient(145deg,var(--card) 0%,var(--cm) 100%);color:var(--txt);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;transition:all .12s;font-family:inherit;box-shadow:0 3px 6px rgba(31,27,23,.12),inset 0 1px 0 rgba(255,255,255,.3)}  /* pan-y：手指落在按键上纵向滑动仍滚屏，滑动一开始就取消按压，不会误触 */
+.keybtn{flex:1;max-width:140px;height:62px;border-radius:14px;border:2px solid var(--bd2);background:linear-gradient(145deg,var(--card) 0%,var(--cm) 100%);color:var(--txt);display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:pan-y;transition:all .12s;font-family:inherit;box-shadow:0 3px 6px rgba(31,27,23,.12),inset 0 1px 0 rgba(255,255,255,.3)}
 .keybtn .kn{font-size:.93em;font-weight:800;line-height:1.25}
 .keybtn .kd{font-size:.79em;color:var(--txt2);line-height:1.25}
 .keybtn .kl{font-size:.75em;color:var(--txt3);line-height:1.25}
-.keybtn.did{border-color:var(--blue);background:var(--bs)}  /* 已识别到操作的即时高亮 */
 .keybtn.down{background:var(--bs);border-color:var(--blue);transform:translateY(2px);box-shadow:0 1px 3px rgba(31,27,23,.08),inset 0 1px 2px rgba(0,0,0,.1)}
 .sep{border-top:1px solid var(--bd);margin:14px 0;padding-top:12px}
 .lvl{display:flex;align-items:baseline;justify-content:center;gap:5px;padding:2px 0 6px}
@@ -117,6 +119,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .acts{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
 .stopbtn{width:100%;margin-top:10px;min-height:42px;border-radius:9px;border:1px solid rgba(194,65,12,.3);background:var(--rs);color:var(--red);font-family:inherit;font-size:.9em;font-weight:600;cursor:pointer;transition:all .12s}
 .stopbtn:active{filter:brightness(.92);transform:translateY(1px)}
+/* —— 折叠区 —— */
 .sect{background:var(--card);border:1px solid var(--bd);border-radius:12px;margin-bottom:12px;box-shadow:var(--sh);overflow:hidden}
 .sh2{display:flex;align-items:center;padding:14px 16px;cursor:pointer;gap:12px;min-height:64px}
 .sh2:active{background:var(--cm)}
@@ -128,6 +131,8 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;bac
 .sh2 .cv{color:var(--txt3);font-size:14px;transition:transform .2s}
 .sect.open .sh2 .cv{transform:rotate(180deg)}
 .sb{display:none;border-top:1px solid var(--bd);padding:12px 16px 16px}
+.sect.static .sh2{cursor:default}
+.sect.static .sb{display:block!important}
 .sect.open .sb{display:block}
 .stats{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:10px}
 .stats .st .v{font-size:.95em;font-weight:700;color:var(--txt)}
@@ -181,33 +186,194 @@ input[type=number]:focus{border-color:var(--blue)}
 .rddot.on{background:var(--grn);box-shadow:0 0 0 3px var(--gs)}
 .st3 .lnk{font-size:1em;font-weight:600;padding:0;line-height:1.4;white-space:nowrap;color:var(--red);text-decoration:underline;text-underline-offset:2px}
 .blk-t{font-size:.76em;font-weight:700;color:var(--txt3);letter-spacing:.08em;margin:0 0 10px}
-.mem-b{margin-top:6px}  /* 运行状态块：内存 / 雷达 / 壶中水 */
 .fold-sub{font-size:.76em;font-weight:700;color:var(--txt3);letter-spacing:.08em;margin:8px 0 4px}
 .sub-sep{border-top:1px dashed var(--bd);margin:14px 0 4px}
-.fold-bd .sv{font-size:2em;padding:0 0 2px}  /* 与上方舵机控制区分隔 */
+.fold-bd .sv{font-size:2em;padding:0 0 2px}
 .mem-b{height:6px;border-radius:3px;background:var(--bd);margin-top:5px;overflow:hidden}
 .mem-b i{display:block;height:100%;width:0;background:var(--grn);border-radius:3px;transition:width .4s}
-/* 调试卡：手动控制锁 + 预设按钮按风险着色 + 状态行 */
-input[type=range]{touch-action:pan-y}  /* 滑块：竖划滚屏，横划调值 */
+/* 手动控制锁：默认锁定，解锁 60 秒无操作自动回锁；滑块竖划滚屏、横划调值、松手才执行 */
+input[type=range]{touch-action:pan-y}
+/* 调试预设按钮：按风险等级着色（复位=安全/绿，放水=常规/蓝，深压=用力/琥珀），微调按钮保持素色 */
 .pre-safe{background:var(--gs);color:var(--grn);border-color:transparent}
 .pre-water{background:var(--bs);color:var(--blue);border-color:transparent}
 .pre-deep{background:var(--ws);color:var(--warn);border-color:transparent}
 /* —— 雷达记录 —— */
-.hrs{display:flex;align-items:flex-end;gap:2px;height:56px;margin:14px 2px 2px}
-.hrs i{flex:1;background:var(--bd2);border-radius:2px 2px 0 0;min-height:2px}
-.hrs i.hot{background:var(--blue)}
-.hrs-x{display:flex;justify-content:space-between;font-size:.62em;color:var(--txt3);margin:0 2px 10px}
-.rlogs{font-family:Menlo,Consolas,monospace;font-size:.78em;color:var(--txt2);line-height:1.9;background:var(--bg);border-radius:6px;padding:10px 12px;max-height:170px;overflow-y:auto;border:1px solid var(--bd)}
+.hm{display:grid;grid-template-columns:1.7em repeat(24,1fr);gap:2px;margin:4px 0 2px}
+.hm i{display:block;height:15px;border-radius:2px;background:var(--cm)}
+.hm .dl{font-size:.62em;color:var(--txt3);line-height:15px;text-align:right;padding-right:2px;cursor:pointer}
+.hm i{cursor:pointer}
+.hm i.sel{box-shadow:inset 0 -2px 0 var(--blue)}  /* 选中行：一条虚线下划线，不逐格描框 */
+.hm .dl.sel{color:var(--blue);font-weight:700}
+.blk-t .hint{font-weight:400;letter-spacing:0}
+.fold-sub{display:flex;align-items:baseline;gap:8px}
+.fold-sub small{font-size:.9em;font-weight:400;color:var(--txt3);letter-spacing:0}
+.ig3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+.bmp{width:100%;margin-top:10px;background:var(--blue);border-color:var(--blue);color:#fff;font-weight:700}
+.bmp:active{opacity:.85}
+/* ---- 活动与烧水（图表卡）---- */
+.sect.static .sb{padding:12px 12px 16px}
+.cv-card{padding:14px 10px 16px}
+.cv-body{margin:0}
+.cv-hl{display:flex;gap:12px;align-items:center;user-select:none;-webkit-tap-highlight-color:transparent;font-size:.68em;color:var(--txt3);font-weight:400}
+.cv-hl .li{display:inline-flex;align-items:center;cursor:pointer;border-radius:6px;padding:1px 2px}
+.cv-hl .li:active{background:var(--cm)}
+.cv-hl i.g{display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--act);vertical-align:-1px;margin-right:5px}
+.cv-hl em{display:inline-block;width:10px;height:14px;vertical-align:-2px;margin-right:5px}
+.cv-hl em svg{display:block;width:10px;height:14px}
+.cv-hl em path{fill:var(--boil)}
+.sect.static .sb{padding:12px 12px 16px}
+.cv-h{display:flex;justify-content:space-between;align-items:center;margin:0 0 10px}
+.cv-h .t{font-size:.86em;font-weight:700;color:var(--txt);letter-spacing:.02em}
+.cv-h .lg{display:flex;gap:14px;align-items:center;font-size:.68em;color:var(--txt3);margin:0}
+.cv-h .lg i.g{display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--grn);vertical-align:-1px;margin-right:5px}
+.cv-h .lg em{display:inline-block;width:7px;height:10px;vertical-align:-1px;margin-right:5px}
+.cv-h .lg em svg{display:block;width:7px;height:10px}
+.cv-h .lg em path{fill:#1E88E5}
+.hm2{display:flex;flex-direction:column;gap:3px;margin:0}
+.hrow{display:grid;grid-template-columns:1.1em repeat(24,1fr);gap:2px;align-items:center;border-radius:7px;padding:2px 2px 2px 0;cursor:pointer;transition:background .15s}
+.hrow.sel{background:rgba(0,122,255,.10);box-shadow:inset 3px 0 0 var(--blue)}
+.hrow:active{background:rgba(0,122,255,.06)}
+.hrow i{position:relative;display:block;height:20px;border-radius:3px;background:var(--cm)}
+.hrow i:active{opacity:.75}
+.hrow i em{position:absolute;bottom:1px;left:calc(50% - 3px);width:6px;height:9px}
+.hrow i em svg{display:block;width:6px;height:9px}
+.hrow i em path{fill:var(--boil)}
+.hrow i em:first-child+em{left:auto;right:1px}
+.hrow .dl{font-size:.58em;color:var(--txt3);line-height:20px;text-align:right;padding-right:1px;transition:color .15s}
+.hrow.sel .dl{color:var(--blue);font-weight:700}
+.hm-x{display:grid;grid-template-columns:1.1em repeat(24,1fr);gap:2px;font-size:.56em;color:var(--txt3);margin:3px 0 0}
+.cv-div{height:1px;background:var(--bd);margin:18px 0 14px}
+.cv-srow{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:0 0 9px}
+.hm-tip{font-size:.62em;color:var(--txt3);text-align:right;margin:4px 0 0}
+.cv-sum{font-size:.8em;color:var(--txt2);line-height:1.6;margin:0}
+.cv-sum b{color:var(--boil);font-weight:600}
+.tl{position:relative;height:24px;border-radius:5px;background:var(--cm);margin:0}
+.tl b{top:6px;height:12px}
+.tl u{top:5px;height:14px}
+.tl s{top:3px;height:18px}
+.cv-lg2{display:flex;gap:14px;align-items:center;font-size:.66em;color:var(--txt3);margin:7px 0 0}
+.cv-lg2 i{display:inline-block;width:12px;height:7px;border-radius:2px;background:var(--grn);vertical-align:middle;margin-right:4px}
+.cv-lg2 .p i{width:2px;height:10px;background:var(--txt3)}
+.cv-lg2 .b i{width:2px;height:10px;background:var(--boil)}
+.lg em{display:inline-block;width:8px;height:11px;vertical-align:middle;margin-right:5px}.lg em svg{display:block;width:8px;height:11px}.lg em path{fill:#5AB2FF}
+.tl7 .dl{font-size:.66em;color:var(--txt3);text-align:right;cursor:pointer;line-height:22px}
+.tl7 .tl{height:22px;cursor:pointer}
+.tl7 .tl b{top:5px;height:12px;min-width:2px}
+.tl7 .tl u{top:4px;height:14px}
+.tl7 .tl s{top:2px;height:18px}
+.tl7.sel .dl{color:var(--blue);font-weight:700}
+.tl7.sel .tl{box-shadow:0 0 0 1.5px var(--blue)}
+.tl7-x{display:grid;grid-template-columns:2.2em 1fr;gap:6px;font-size:.6em;color:var(--txt3);margin:0 0 8px}
+.tl7-x div{display:flex;justify-content:space-between}
+.xsum{font-size:.8em;color:var(--txt2);margin:0 0 10px;line-height:1.6}
+.hm-x{display:grid;grid-template-columns:1.7em repeat(24,1fr);gap:2px;font-size:.58em;color:var(--txt3);margin:1px 0 10px}
+.tl{position:relative;height:28px;border-radius:6px;background:var(--cm);margin:4px 6px 2px}
+.tl b{position:absolute;top:7px;height:14px;border-radius:2px;background:var(--grn);min-width:2px}
+.tl u{position:absolute;top:5px;width:2px;height:18px;background:var(--txt3);opacity:.55}
+.tl s{position:absolute;top:4px;width:2px;height:20px;background:var(--boil);border-radius:1px;box-shadow:0 0 0 0.9px #fff}
+.tl-x{display:flex;justify-content:space-between;font-size:.6em;color:var(--txt3);margin:0 0 6px}
+.lg{display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:.68em;color:var(--txt3);margin:4px 0 10px}
+.lg i{display:inline-block;width:14px;height:8px;border-radius:2px;background:var(--grn);vertical-align:middle;margin-right:4px}
+.lg .p i{width:2px;height:11px;background:var(--txt3)}.lg .b i{width:3px;height:11px;background:var(--red)}
+.rlogs .p{color:var(--txt3)}
+.lnks{display:flex;gap:10px;align-items:center;white-space:nowrap}
+.rlogs{font-family:Menlo,Consolas,monospace;font-size:.78em;color:var(--txt2);line-height:1.9;background:var(--bg);border-radius:6px;padding:10px 12px;max-height:220px;overflow-y:auto;border:1px solid var(--bd)}
+.tools{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 10px}
+.tools .hint{flex:1;min-width:0}
+.tools .lnk{font-size:.8em;white-space:nowrap}
+.tools .lnk+.lnk{margin-left:14px}
+.rlogs .day{display:block;margin-top:8px}
+.rlogs .day:first-child{margin-top:0}
+.rlogs .tm{display:block;color:var(--txt3);font-size:.95em}
+.rlogs .tm b{color:var(--txt2);font-weight:600}
+.blk-t.wrap{flex-wrap:wrap;gap:4px 10px}
+.stats .st{padding:10px 6px}
 .rlogs b{color:var(--txt)}
+#oled{cursor:pointer}
+/* —— 弹窗 / 提示 —— */
 .cf-o{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
 .cf-m{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:24px;width:100%;max-width:320px;text-align:center}
 .cf-m h3{font-size:1.05em;margin-bottom:10px;font-weight:600}
 .cf-m p{font-size:.9em;color:var(--txt2);margin-bottom:18px;line-height:1.6}
 .cf-b{display:flex;gap:10px}
 .cf-b .btn{flex:1;min-height:44px}
-.toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;opacity:0;transform:translateX(-50%) translateY(50px);background:var(--card);color:var(--txt);border:1px solid var(--bd);box-shadow:0 4px 16px rgba(0,0,0,.16);border-radius:10px;padding:10px 18px;font-size:.9em;font-weight:600;z-index:999;transition:transform .25s,opacity .25s;pointer-events:none;max-width:calc(100% - 40px);white-space:normal;text-align:center;line-height:1.4}  /* 底部（用户要求），抬高到手机浏览器工具栏之上 */
+.toast{position:fixed;bottom:calc(80px + env(safe-area-inset-bottom));left:50%;opacity:0;transform:translateX(-50%) translateY(50px);background:var(--card);color:var(--txt);border:1px solid var(--bd);box-shadow:0 4px 16px rgba(0,0,0,.16);border-radius:10px;padding:10px 18px;font-size:.9em;font-weight:600;z-index:999;transition:transform .25s,opacity .25s;pointer-events:none;max-width:calc(100% - 40px);white-space:normal;text-align:center;line-height:1.4}
 .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
-.toast.ter{background:var(--red);color:#fff;border-color:var(--red);box-shadow:0 4px 16px rgba(194,65,12,.3)}
+
+/* —— 卡片底部折叠（烧水记录 / 雷达记录）—— */
+.cv-card .fold{margin-top:16px;padding-top:0;border-top:1px solid var(--bd)}
+.cv-card .fold-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:52px;padding:6px 0;cursor:pointer}
+.cv-card .fold-t{display:flex;flex-direction:row;align-items:center;gap:9px;font-size:.94em;font-weight:700;color:var(--txt);flex:1;min-width:0;white-space:nowrap}
+.cv-card .fold-t .ic{width:28px;height:28px;min-width:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex:0 0 28px;margin:0}
+.cv-card .fold-t .ic svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.cv-card .fold-t small{font-size:.86em;font-weight:400;color:var(--txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.cv-card .fold-bd{padding-top:6px}
+.cv-card .fold-bd .sb{display:block!important;border-top:none;padding:0}
+
+/* —— 统一折叠语言：二级条目 = 无底色线性图标 + 单行标题 + 更矮 —— */
+.fold-hd{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:46px;padding:2px 0;cursor:pointer}
+.fold-t{display:flex;flex-direction:row;align-items:center;gap:9px;font-size:.9em;font-weight:700;color:var(--txt);flex:1;min-width:0;white-space:nowrap}
+.fold-t .ic{width:auto;height:auto;min-width:0;background:none!important;border-radius:0;flex:0 0 auto;color:var(--txt3);display:flex;align-items:center}
+.fold-t .ic svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.fold-t small{font-size:.9em;font-weight:400;color:var(--txt3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.fold-cv{font-size:.78em;color:var(--txt3)}
+.fold-bd{padding-top:8px}
+.cv-card .fold{margin-top:14px}
+.cv-card .fold-t{font-size:.9em}
+
+/* —— 折叠标题再压矮 + 严格垂直居中 —— */
+.fold-hd{min-height:38px;padding:0;align-items:center;display:flex}
+.fold-t{line-height:1.2;align-items:center;display:flex;gap:8px}
+.fold-t small{line-height:1.2;position:relative;top:0}
+.fold-cv{line-height:1;display:flex;align-items:center}
+.cv-card .fold{margin-top:11px}
+.cv-card .fold-hd{min-height:38px;padding:0}
+.cv-card .fold-t{gap:8px}
+
+.tools.foot{margin:14px 0 0;padding-top:12px;border-top:1px solid var(--bd)}
+
+
+/* —— ⋯ 菜单：三处统一 —— */
+.menu-wrap{position:relative;display:flex;align-items:center;flex:0 0 auto}
+.more{border:none;background:none;font-size:1.15rem;color:var(--txt3);padding:2px 7px;line-height:1;letter-spacing:2px;border-radius:7px;cursor:pointer}
+.more:active{background:var(--cm)}
+.menu{display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--card);border:1px solid var(--bd);border-radius:11px;box-shadow:0 6px 20px rgba(31,27,23,.12);padding:5px;min-width:150px;z-index:40}
+.menu-wrap.open .menu{display:block}
+.menu button{display:block;width:100%;text-align:left;border:none;background:none;padding:10px 12px;font-family:inherit;font-size:.86rem;font-weight:500;color:var(--txt);border-radius:8px;cursor:pointer}
+.menu button:active{background:var(--cm)}
+.menu button.danger{color:var(--red)}
+
+/* —— 标定值：输入框与保存按钮收小 —— */
+.ig3 .if2 .fl{font-size:.74em;margin-bottom:3px}
+.ig3 input[type=number]{padding:6px 4px;font-size:.98em;border-radius:7px}
+.bmp{min-height:38px;font-size:.86em;margin-top:9px;border-radius:9px}
+
+/* —— 标定值：一行（三个输入 + 保存）—— */
+.ig4{display:grid;grid-template-columns:1.15fr 1.15fr 1.3fr auto;gap:8px;align-items:end;margin-top:8px}
+.ig4 .if2 .fl{font-size:.72em;margin-bottom:3px;white-space:nowrap}
+.ig4 input[type=number]{padding:7px 4px;font-size:.96em;border-radius:7px}
+.ig4 .bmp{width:auto;margin:0;min-height:36px;padding:0 14px;font-size:.82em;border-radius:8px;white-space:nowrap}
+
+/* —— 标定区说明：一组要点，统一字号与对齐 —— */
+.notes{margin-top:14px;padding-top:11px;border-top:1px dashed var(--bd);display:flex;flex-direction:column;gap:6px}
+.notes .ni{font-size:.74em;color:var(--txt3);line-height:1.5;position:relative;padding-left:12px}
+.notes .ni::before{content:'';position:absolute;left:2px;top:.55em;width:4px;height:4px;border-radius:50%;background:var(--bd2)}
+.notes .ni b{color:var(--txt2);font-weight:700}
+
+/* 精确控制折叠：不占位时也能一眼看到当前档位 */
+.ctrlfold .subttl{display:none}
+
+/* —— 层级：折叠标题 > 分组标签 —— */
+.fold-bd .lb{font-size:.78em;font-weight:600;color:var(--txt3);letter-spacing:.02em}
+.fold-bd .lb small{font-size:.95em;font-weight:400;color:var(--txt3);margin-top:3px;line-height:1.5}
+.fold-bd>.row:first-child{padding-top:4px}
+
+/* —— 分组标签统一（卡片内的一级小标题）—— */
+.blk-t,.fold-sub,.subttl{font-size:.78em;font-weight:600;color:var(--txt3);letter-spacing:.02em}
+.blk-t{margin:0 0 10px}
+.fold-sub{margin:10px 0 4px}
+.subttl span,.blk-t .hint{font-weight:400;color:var(--txt3)}
+</style>
 .pin-o{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
 .pin-m{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:24px;width:100%;max-width:320px;text-align:center}
 .pin-m h3{font-size:1.05em;margin-bottom:16px;font-weight:600}
@@ -215,280 +381,427 @@ input[type=range]{touch-action:pan-y}  /* 滑块：竖划滚屏，横划调值 *
 .pin-i:focus{border-color:var(--blue)}
 .pin-i.error{border-color:var(--red);animation:shk .3s}
 .pin-e{font-size:.8em;color:var(--red);min-height:1.4em;margin:4px 0 2px;text-align:center}
-@keyframes shk{0%,100%{transform:translateX(0)}25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
 .pin-b{display:flex;gap:10px;margin-top:14px}
 .pin-b .btn{flex:1;min-height:44px}
-</style></head><body>
 
-<div class="topbar" id="topbar"><div class="tb-in"><div class="dot" id="tbDot"></div><div class="lb" id="tbLb"></div><div class="cd" id="tbCd"></div><button class="sp" id="tbBtn" onclick="spClick()">停止</button></div></div>
-
+</head>
+<body>
 <div class="pin-o" id="gate">
 <div class="pin-m">
 <h3>🔒 Water Add</h3>
 <input type="password" class="pin-i" id="pw" placeholder="密码" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false" onkeydown="if(event.key==='Enter')login()">
 <div class="pin-e" id="pinMsg"></div>
-<div class="pin-b">
-<button class="btn" onclick="pw.value=''">清除</button>
-<button class="btn bw" id="btnLogin" onclick="login()">解锁</button>
-</div>
+<div class="pin-b"><button class="btn" onclick="pw.value=''">清除</button><button class="btn bw" id="btnLogin" onclick="login()">解锁</button></div>
 </div></div>
 
-<div id="app" style="display:none">
+
+<!-- 吸顶状态条：预览新增元素，内容来自设备当前操作（接水 / 接水+加热 / 只加热）与 OLED 上正在显示的秒数 -->
+<div class="topbar" id="topbar"><div class="tb-in"><div class="dot" id="tbDot"></div><div class="lb" id="tbLb"></div><div class="cd" id="tbCd"></div><button class="sp" id="tbBtn" onclick="spClick()">停止</button></div></div>
+
 <div class="hd">
-<div class="t">Water Add<small class="ver">v)=====" FW_VERSION R"=====(</small></div>
-<div class="hd-r"><div class="live" id="live"><div class="dot"></div><span id="liveTxt">在线</span></div><button class="tb" onclick="toggleTheme()" id="tBtn" aria-label="切换日间/夜间"><svg id="icoSun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg id="icoMoon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button></div>
+<div class="t">Water Add<small class="ver">v4.8.26</small></div>
+<div class="hd-r"><div class="live"><div class="dot"></div>在线</div><button class="tb" onclick="toggleTheme()" id="tBtn" aria-label="切换日间/夜间"><svg id="icoSun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg id="icoMoon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button></div>
 </div>
 
-<!-- 实时状态：OLED 为设备显存镜像（/screen 每 500ms），待机时设备灭屏，这里同样是黑的 -->
+<!-- 实时状态：OLED 为真机显存镜像（128×64 → 2 倍像素放大），待机时真机灭屏，这里同样是黑的 -->
 <div class="card">
 <div class="ch"><span class="t">📺 实时状态</span></div>
 <div class="live-grid">
 <div class="live-left"><canvas id="oled" width="256" height="128"></canvas></div>
-<div class="st sv-mini">
-<svg class="sv-svg" viewBox="0 0 56 56"><path d="M 10 28 A 18 18 0 0 1 46 28" fill="none" stroke="var(--txt3)" stroke-width="1.5" stroke-dasharray="2,3"/><rect x="16" y="36" width="24" height="14" rx="2.5" fill="var(--cm)" stroke="var(--txt3)" stroke-width="1"/><rect x="10" y="39" width="5" height="5" rx="1" fill="var(--cm)" stroke="var(--txt3)" stroke-width=".5"/><rect x="41" y="39" width="5" height="5" rx="1" fill="var(--cm)" stroke="var(--txt3)" stroke-width=".5"/><rect x="23" y="28" width="10" height="10" fill="var(--cm)" stroke="var(--txt3)" stroke-width=".5"/><circle cx="28" cy="28" r="4" fill="#fff" stroke="var(--txt2)" stroke-width="1.5"/><line id="svArm" x1="28" y1="28" x2="28" y2="9" stroke="var(--blue)" stroke-width="3" stroke-linecap="round"/><circle cx="28" cy="28" r="2" fill="var(--blue)"/></svg>
-<div class="v"><span id="svDeg">--</span>°<span class="svtag">舵机</span></div>
-</div>
+<div class="st sv-mini"><svg class="sv-svg" viewBox="0 0 56 56"><path d="M 10 28 A 18 18 0 0 1 46 28" fill="none" stroke="var(--txt3)" stroke-width="1.5" stroke-dasharray="2,3"/><rect x="16" y="36" width="24" height="14" rx="2.5" fill="var(--cm)" stroke="var(--txt3)" stroke-width="1"/><rect x="10" y="39" width="5" height="5" rx="1" fill="var(--cm)" stroke="var(--txt3)" stroke-width=".5"/><rect x="41" y="39" width="5" height="5" rx="1" fill="var(--cm)" stroke="var(--txt3)" stroke-width=".5"/><rect x="23" y="28" width="10" height="10" fill="var(--cm)" stroke="var(--txt3)" stroke-width=".5"/><circle cx="28" cy="28" r="4" fill="#fff" stroke="var(--txt2)" stroke-width="1.5"/><line id="svArm" x1="28" y1="28" x2="28" y2="9" stroke="var(--blue)" stroke-width="3" stroke-linecap="round"/><circle cx="28" cy="28" r="2" fill="var(--blue)"/></svg><div class="v"><span id="svDeg">0</span>°<span class="svtag">舵机</span></div></div>
 </div>
 <div class="lg3">
-<div class="st mst" id="g_heat" style="--ac:var(--red)"><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><div class="mw"><div class="v" id="v_heat">--</div><div class="l">加热灯</div></div></div>
-<div class="st mst" id="g_kettle" style="--ac:var(--grn)"><svg viewBox="0 0 24 24"><g transform="translate(-1.1 -1.0) scale(1.09)"><path class="k-body" d="M4 7.4c0-.9.7-1.6 1.6-1.6h9.8c.9 0 1.6.7 1.6 1.6v7c0 3.1-2.5 5.6-5.6 5.6h-1.8C6.5 20 4 17.5 4 14.4z"/><path class="k-hd" d="M17.4 10.2h1.2c1.6 0 2.8 1.2 2.8 2.8s-1.2 2.8-2.8 2.8h-1.2"/><path class="k-lid" d="M9 4.4h4"/></g></svg><div class="mw"><div class="v" id="v_kettle">--</div><div class="l">水壶</div></div></div>
-<div class="st mst" id="g_yzuv" style="--ac:var(--blue)"><svg viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg><div class="mw"><div class="v" id="v_yzuv">--</div><div class="l">壶中水</div></div></div>
+<div class="st mst" id="cHeat" style="--ac:var(--red)"><svg viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg><div class="mw"><div class="v">待机</div><div class="l">加热灯</div></div></div>
+<div class="st mst on" id="cPot" style="--ac:var(--grn)"><svg viewBox="0 0 24 24"><g transform="translate(-1.1 -1.0) scale(1.09)"><path class="k-body" d="M4 7.4c0-.9.7-1.6 1.6-1.6h9.8c.9 0 1.6.7 1.6 1.6v7c0 3.1-2.5 5.6-5.6 5.6h-1.8C6.5 20 4 17.5 4 14.4z"/><path class="k-hd" d="M17.4 10.2h1.2c1.6 0 2.8 1.2 2.8 2.8s-1.2 2.8-2.8 2.8h-1.2"/><path class="k-lid" d="M9 4.4h4"/></g></svg><div class="mw"><div class="v">在位</div><div class="l">水壶</div></div></div>
+<div class="st mst" id="cWater" style="--ac:var(--blue)"><svg viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-2-1-3.9-3-5.5s-3.5-4-4-6.5c-.5 2.5-2 4.9-4 6.5C6 11.1 5 13 5 15a7 7 0 0 0 7 7z"/></svg><div class="mw"><div class="v">无水</div><div class="l">壶中水</div></div></div>
 </div>
 <div class="note" id="note"><span class="nic" id="noteIco">✓</span><span id="noteTxt"></span></div>
 </div>
 
-<!-- 取水烧水 -->
+<!-- 取水烧水：三按钮 = /cmd?heat=0|1|2；停止 = /stop；KEY = /key -->
 <div class="card">
 <div class="ch"><span class="t">💧 取水烧水</span><span class="snds">
-<button class="sbtn on" id="sw_voice" title="语音播报：点按切换静音" onclick="toggleMute('voice',this)"><svg viewBox="0 0 24 24"><path d="M11 5.5 6.5 9H3v6h3.5L11 18.5z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M17.8 6.8a7.5 7.5 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line class="slash" x1="4" y1="4" x2="20" y2="20"/></svg></button>
-<button class="sbtn on" id="sw_beep" title="蜂鸣提示：点按切换静音" onclick="toggleMute('beep',this)"><svg viewBox="0 0 24 24"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5z"/><path d="M13.7 20.5a2 2 0 0 1-3.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line class="slash" x1="4" y1="4" x2="20" y2="20"/></svg></button>
+<button class="sbtn on" title="语音播报：点按切换静音" onclick="doMute(this,'语音')"><svg viewBox="0 0 24 24"><path d="M11 5.5 6.5 9H3v6h3.5L11 18.5z"/><path d="M15 9.5a3.5 3.5 0 0 1 0 5" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><path d="M17.8 6.8a7.5 7.5 0 0 1 0 10.4" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line class="slash" x1="4" y1="4" x2="20" y2="20"/></svg></button>
+<button class="sbtn on" title="蜂鸣提示：点按切换静音" onclick="doMute(this,'蜂鸣')"><svg viewBox="0 0 24 24"><path d="M18 8.5a6 6 0 1 0-12 0c0 6.5-2.5 8.5-2.5 8.5h17S18 15 18 8.5z"/><path d="M13.7 20.5a2 2 0 0 1-3.4 0" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"/><line class="slash" x1="4" y1="4" x2="20" y2="20"/></svg></button>
 </span></div>
-<div class="subttl">快捷操作<span>短按停止或亮屏 / 双击接水 / 长按烧水</span></div>
+<div class="subttl">快捷操作<span>短按 停止或亮屏 · 双击 接水 · 长按 烧水</span></div>
 <div class="keyrow">
 <button class="keybtn" id="wk1"><span class="kn">KEY1</span><span class="kd">低档</span><span class="kl" id="kl1">4档</span></button>
 <button class="keybtn" id="wk2"><span class="kn">KEY2</span><span class="kd">高档</span><span class="kl" id="kl2">8档</span></button>
 </div>
-<div class="sep">
-<div class="subttl">精确控制<span>自选档位</span></div>
-<div class="lvl"><span class="n" id="lvv">4</span><em>档</em><span class="i" id="lvi">≈ 14 秒</span></div>
-<input type="range" id="lv" min="1" max="10" step="1" value="4" oninput="lvd(this.value);paint(this)">
+
+<div class="fold ctrlfold"><div class="fold-hd" onclick="this.parentElement.classList.toggle('open')"><span class="fold-t"><div class="ic"><svg viewBox="0 0 24 24"><path d="M4 8h10M18 8h2M4 16h4M12 16h8"/><circle cx="16" cy="8" r="2"/><circle cx="10" cy="16" r="2"/></svg></div>精确控制<small id="lvlSum">4 档 · ≈ 14 秒</small></span><span class="fold-cv">▾</span></div><div class="fold-bd"><div class="subttl">精确控制<span>拖动选档位</span></div>
+<div class="lvl"><span class="n" id="lvlN">4</span><em>档</em><span class="i" id="lvlS">≈ 14 秒</span></div>
+<input type="range" id="lvl" min="1" max="10" value="4">
+
 <div class="acts">
-<button class="btn bsb" id="bWater" onclick="cmd(0)">接水<span class="bs">压完自动抬</span></button>
+<button class="btn bsb" id="bWater" onclick="cmd(0)">接水<span class="bs">压完自动停</span></button>
 <button class="btn bsw" id="bHeat" onclick="cmd(2)">只加热<span class="bs">灯亮即抬</span></button>
-<button class="btn bw" id="bBoil" onclick="cmd(1)">烧水<span class="bs">接水 + 加热</span></button>
+<button class="btn bw" id="bBoil" onclick="cmd(1)">烧水<span class="bs">接水+加热</span></button>
 </div>
-<button class="stopbtn" onclick="stp()">⏹ 停止（立即抬起）</button>
-</div>
-</div>
-
-<!-- 烧水记录：/boil + /log，格式与 log_complete() 一致 -->
-<div class="sect">
-<div class="sh2" onclick="this.parentElement.classList.toggle('open')"><div class="ic" style="background:var(--gs);color:var(--grn)"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-5"/></svg></div><div class="if"><div class="nm">烧水记录</div><div class="ds">烧水统计 · 使用日志</div></div><span class="cv">▾</span></div>
-<div class="sb">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span class="hint">烧水比 = 烧水时间 ÷ 接水时间 · 越用越准</span><button class="lnk" onclick="clearLog()">清除记录</button></div>
-<div class="stats">
-<div class="st"><div class="v" id="b_avg">--</div><div class="l">平均耗时</div></div>
-<div class="st"><div class="v" id="b_cnt">--</div><div class="l">烧水次数</div></div>
-<div class="st"><div class="v" id="b_ratio" style="color:var(--grn)">--</div><div class="l">烧水比</div></div>
-</div>
-<div class="logs" id="logbox">加载中...</div>
-</div>
-</div>
-
-<!-- 雷达记录：独立模块（/radar.txt），不受「清除记录」影响 -->
-<div class="sect">
-<div class="sh2" onclick="this.parentElement.classList.toggle('open')"><div class="ic" style="background:var(--cm);color:var(--txt2)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13"/></svg></div><div class="if"><div class="nm">雷达记录</div><div class="ds">有人经过的时间 · 独立保存</div></div><span class="cv">▾</span></div>
-<div class="sb">
-<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px"><span class="hint">60 秒内重复触发只记一次 · 近 7 天按时段分布</span><button class="lnk" onclick="cfRadar.style.display='flex'">清除雷达记录</button></div>
-<div class="stats"><div class="st"><div class="v" id="rToday">--</div><div class="l">今日经过</div></div><div class="st"><div class="v" id="rWeek">--</div><div class="l">近 7 天</div></div><div class="st"><div class="v" id="rDays">--</div><div class="l">保留天数</div></div></div>
-<div class="hrs" id="hrs"></div><div class="hrs-x"><span>0</span><span>6</span><span>12</span><span>18</span><span>23</span></div>
-<div class="rlogs" id="rlogs">加载中...</div>
+<button class="stopbtn" onclick="doStop()">⏹ 停止（立即抬起）</button>
 </div></div>
 
-<!-- 设备设定 -->
-<div class="sect">
-<div class="sh2" onclick="this.parentElement.classList.toggle('open')"><div class="ic" style="background:var(--bs);color:var(--blue)"><svg viewBox="0 0 24 24"><path d="M4 7h8M16 7h4M4 12h2M10 12h10M4 17h11M19 17h1"/><circle cx="14" cy="7" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></div><div class="if"><div class="nm">设备设定</div><div class="ds">保存在设备 · 重启不丢失</div></div><span class="cv">▾</span></div>
-<div class="sb">
-<div class="row col" style="gap:10px"><div class="lb">按键默认档位<small>「默认」= 语音"开始自动烧水 / 开始接水"和小爱"打开饮水机"用的档</small></div>
-<div class="ig"><div class="if2"><div class="fl">KEY1 低档</div><input type="number" id="lvl_low" min="1" max="10" value="4"></div><div class="if2"><div class="fl">KEY2 高档</div><input type="number" id="lvl_high" min="1" max="10" value="8"></div><div class="if2"><div class="fl">默认</div><input type="number" id="lvl_default" min="1" max="10" value="8"></div><button class="btn bsb bs2" style="flex:0 0 52px;padding:6px 8px" onclick="saveLevels()">保存</button></div></div>
-<div class="row"><div class="lb">夜间静音<small>23:00 ~ 07:00 自动关闭语音与蜂鸣（故障报警除外）</small></div><div class="sw" id="nm_sw" onclick="this.classList.toggle('on');setNight(this.classList.contains('on')?1:0)"></div></div>
-<div class="row col" style="gap:8px"><div class="lb">云端命令模式<small>米家 / 巴法云的「打开」和百分比命令都按这个执行</small></div><div class="seg" style="width:220px;align-self:flex-end"><button class="sg" id="pm0" onclick="setPmode(0)">只放水</button><button class="sg" id="pm1" onclick="setPmode(1)">接水+加热</button></div></div>
-<div class="row col" style="gap:8px"><div class="lb">屏幕倒计时<small>按「烧水 80%」+ 秒数同屏，或只显示大号秒数</small></div><div class="seg" style="width:220px;align-self:flex-end"><button class="sg" id="cs0" onclick="setcnt(0)">同屏</button><button class="sg act" id="cs1" onclick="setcnt(1)">分开</button></div></div>
-<div class="row col" style="gap:8px;border-bottom:none">
-<div class="row" style="padding:0"><div class="lb" style="flex:0 0 auto;white-space:nowrap">定时烧水</div><div class="seg" style="flex:0 0 220px"><button class="sg act" id="sch_daily" onclick="schMode(1)">每天</button><button class="sg" id="sch_once" onclick="schMode(2)">仅一次</button><button class="sg" id="sch_off" onclick="schMode(0)">关闭</button></div></div>
-<div class="tmrow"><input type="time" id="sch_time" value="07:00" onchange="schApply()"></div>
+
+
 </div>
-<div class="ft"><button class="lnk" onclick="cfReset.style.display='flex'">恢复出厂设置</button></div>
+
+<!-- 活动足迹（图表卡）+ 底部两个折叠：烧水记录 / 雷达记录 -->
+<div class="card cv-card">
+<div class="ch"><span class="t">👣 活动足迹</span><span class="cv-hl"><span class="li" onclick="cycleAct(event)"><i class="g"></i>活动</span><span class="li" onclick="cycleBoil(event)"><em><svg viewBox="0 0 10 14"><path d="M5 .6C5 .6 1.2 6.2 1.2 9.2a3.8 3.8 0 0 0 7.6 0C8.8 6.2 5 .6 5 .6z" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></svg></em>烧水</span></span></div>
+<div class="cv-body">
+<div class="hm2" id="xm"></div>
+<div class="hm-x" id="xmX"><span></span></div>
+<div class="hm-tip">0:00–24:00，点格子切换日期</div>
+<div class="cv-div"></div>
+<div class="cv-srow"><div class="cv-sum" id="xtT">今天 · —</div></div>
+<div class="tl" id="xt"></div>
+<div class="tl-x"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+<div class="cv-lg2"><span><i></i>停留</span><span class="p"><i></i>路过</span><span class="b"><i></i>烧水</span></div>
+</div>
+<div class="fold"><div class="fold-hd" onclick="this.parentElement.classList.toggle('open')"><span class="fold-t"><div class="ic" style="background:var(--gs);color:var(--grn)"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-5"/></svg></div><span class="ft-n">烧水记录</span><small id="bSum">今日 --</small></span><span class="fold-cv">▾</span></div><div class="fold-bd">
+<div class="sb">
+
+<div class="stats"><div class="st"><div class="v" id="bWeek">--</div><div class="l">近 7 天</div></div><div class="st"><div class="v" id="bToday" style="color:#1E88E5">--</div><div class="l">日均</div></div><div class="st"><div class="v" id="bLast" style="font-size:1em">--</div><div class="l">上次</div></div></div>
+<div class="tools"><span class="hint">每次烧水一行，失败与中止也记录</span><div class="menu-wrap"><button class="more" onclick="toggleMenu(event)">⋯</button><div class="menu"><button onclick="closeMenu();exportBoil()">导出 CSV</button><button class="danger" onclick="closeMenu();cfClear.style.display='flex'">清除记录</button></div></div></div>
+<div class="logs" id="logs">[12-06 日 20:38] 接水+加热 4档 → 烧水完成，烧水279秒（系数20.0），共297秒
+[12-06 日 20:31] 只加热 → 烧水完成，烧水285秒（系数20.0），共287秒
+[12-06 日 19:58] 接水 4档 → 用户停止，共3秒
+[12-06 日 19:57] 接水+加热 4档 → 加热失败，共8秒
+[12-06 日 19:05] 接水 2档 → 完成，共10秒
+[12-06 日 07:30] 定时烧水已设置 7:00（每天）</div></div>
+</div></div>
+<div class="fold"><div class="fold-hd" onclick="this.parentElement.classList.toggle('open')"><span class="fold-t"><div class="ic" style="background:var(--cm);color:var(--txt2)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1.6"/><path d="M8.2 8.2a5.4 5.4 0 0 0 0 7.6M15.8 8.2a5.4 5.4 0 0 1 0 7.6M5.5 5.5a9.2 9.2 0 0 0 0 13M18.5 5.5a9.2 9.2 0 0 1 0 13"/></svg></div><span class="ft-n">雷达记录</span><small id="rSum">今日 --</small></span><span class="fold-cv">▾</span></div><div class="fold-bd">
+<div class="sb">
+
+<div class="stats"><div class="st"><div class="v" id="rToday" style="font-size:1em">--</div><div class="l" id="rTodayL">近 7 天日均</div></div><div class="st"><div class="v" id="rPass">--</div><div class="l">今日路过</div></div><div class="st"><div class="v" id="rBest" style="font-size:1em">--</div><div class="l">最活跃时段</div></div></div>
+<div class="tools"><span class="hint">90 秒无动静算一段结束，≤10 秒算路过</span><div class="menu-wrap"><button class="more" onclick="toggleMenu(event)">⋯</button><div class="menu"><button onclick="closeMenu();exportRadar()">导出 CSV</button><button class="danger" onclick="closeMenu();cfRadar.style.display='flex'">清除记录</button></div></div></div>
+<div class="rlogs" id="rlogs"></div></div>
+</div>
+</div></div>
+</div>
+
+<!-- 设备设定：/setlevel /night /setcnt /schedule /resetdefault -->
+<div class="sect">
+<div class="sh2" onclick="togSect(this)"><div class="ic" style="background:var(--bs);color:var(--blue)"><svg viewBox="0 0 24 24"><path d="M4 7h8M16 7h4M4 12h2M10 12h10M4 17h11M19 17h1"/><circle cx="14" cy="7" r="2"/><circle cx="8" cy="12" r="2"/><circle cx="17" cy="17" r="2"/></svg></div><div class="if"><div class="nm">设备设定</div><div class="ds">保存在设备 · 重启不丢失</div></div><span class="cv">▾</span></div>
+<div class="sb">
+<div class="row"><div class="lb">夜间静音<small>23:00–07:00 自动关闭语音与蜂鸣，故障报警除外</small></div><div class="sw" onclick="this.classList.toggle('on');setNight(this.classList.contains('on'))"></div></div>
+<div class="row col" style="gap:8px"><div class="row" style="padding:0"><div class="lb" style="flex:0 0 auto;white-space:nowrap">定时烧水</div><div class="seg" style="flex:0 0 220px"><button class="sg" onclick="seg(this);schMode(0)">关闭</button><button class="sg act" onclick="seg(this);schMode(1)">每天</button><button class="sg" onclick="seg(this);schMode(2)">仅一次</button></div></div><div class="tmrow" id="schTime"><input type="time" value="07:00"></div></div>
+<div class="fold"><div class="fold-hd" onclick="this.parentElement.classList.toggle('open')"><span class="fold-t"><div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg></div>档位与显示<small id="setSum">档位 4 / 8 / 8</small></span><span class="fold-cv">▾</span></div><div class="fold-bd">
+<div class="row col" style="gap:10px"><div class="lb">按键默认档位<small>双击按键用 KEY1 / KEY2 的档；「默认」给语音和云端「打开」用</small></div><div class="ig4"><div class="if2"><div class="fl">KEY1 低档</div><input type="number" id="k1" value="4" min="1" max="10"></div><div class="if2"><div class="fl">KEY2 高档</div><input type="number" id="k2" value="8" min="1" max="10"></div><div class="if2"><div class="fl">默认档位</div><input type="number" id="k3" value="8" min="1" max="10"></div><button class="btn bmp" onclick="saveLevels()">保存</button></div></div>
+<div class="row col" style="gap:8px"><div class="lb">云端命令模式<small>米家 / 巴法云发来「打开」或百分比时，按这里执行</small></div><div class="seg" style="width:220px;align-self:flex-end"><button class="sg" onclick="seg(this);toast('云端命令模式：只放水（打开与百分比都只放水）')">只放水</button><button class="sg act" onclick="seg(this);toast('云端命令模式：接水+加热（打开与百分比都加热）')">接水+加热</button></div></div>
+<div class="row col" style="gap:8px;border-bottom:none"><div class="lb">屏幕倒计时<small>同屏 = 百分比 + 秒数；分开 = 只显示大号秒数</small></div><div class="seg" style="width:220px;align-self:flex-end"><button class="sg" onclick="seg(this);setCnt(0)">同屏</button><button class="sg act" onclick="seg(this);setCnt(1)">分开</button></div></div>
+</div></div>
 </div>
 </div>
 
-<!-- 调试 · 标定 -->
+<!-- 调试 · 标定：/set /setservo /setmaxwater -->
 <div class="sect">
-<div class="sh2" onclick="this.parentElement.classList.toggle('open')"><div class="ic" style="background:var(--ws);color:var(--warn)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12l3.5-4.5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></div><div class="if"><div class="nm">调试 · 标定</div><div class="ds">内存与雷达状态 · 舵机控制与角度保存</div></div><span class="cv">▾</span></div>
+<div class="sh2" onclick="togSect(this)"><div class="ic" style="background:var(--ws);color:var(--warn)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 12l3.5-4.5"/><circle cx="12" cy="12" r="1.3" fill="currentColor"/></svg></div><div class="if"><div class="nm">调试 · 标定</div><div class="ds">运行状态 · 舵机标定</div></div><span class="cv">▾</span></div>
 <div class="sb">
-<div class="blk-t">运行状态</div>
-<div class="stats3"><div class="st3"><div class="v" id="memPct">--</div><div class="l" id="memTxt">内存</div><div class="f"><div class="mem-b"><i id="memBar"></i></div></div></div><div class="st3"><div class="v"><i class="rddot" id="rdDot"></i><span id="rdShort">--</span></div><div class="l">雷达</div><div class="f" id="rdTxt">开机触发 -- 次</div></div><div class="st3"><div class="v" id="yzTxt">--</div><div class="l">壶中水</div><div class="f"><button class="lnk" onclick="cfYz.style.display='flex'">清除状态</button></div></div></div>
+<div class="blk-t" style="display:flex;align-items:center;justify-content:space-between;gap:10px">运行状态<div class="menu-wrap"><button class="more" onclick="toggleMenu(event)">⋯</button><div class="menu"><button onclick="closeMenu();cfYz.style.display='flex'">清除壶中水状态</button><button class="danger" onclick="closeMenu();cfReset.style.display='flex'">恢复出厂设置</button></div></div></div>
+<div class="stats3"><div class="st3"><div class="v" id="memPct" style="color:var(--txt)">55%</div><div class="l" id="memTxt">内存 · 36 KB</div><div class="f"><div class="mem-b"><i id="memBar" style="width:55%"></i></div></div></div><div class="st3"><div class="v"><i class="rddot" id="rdDot"></i><span id="rdShort">无人</span></div><div class="l">雷达</div><div class="f" id="rdTxt">开机触发 0 次</div></div><div class="st3"><div class="v" id="upTxt">--</div><div class="l">开机时长</div><div class="f" id="upSub">本次通电</div></div></div>
 <div class="fold">
-<div class="fold-hd" onclick="this.parentElement.classList.toggle('open')"><span class="fold-t">舵机标定与手动控制<small>默认折叠防误触 · 滑块松手才执行 · 角度与水量写入设备</small></span><span class="fold-cv">▾</span></div>
+<div class="fold-hd" onclick="this.parentElement.classList.toggle('open')"><span class="fold-t"><span class="ic"><svg viewBox="0 0 24 24"><path d="M4 8h7M15 8h5M4 16h3M11 16h9"/><circle cx="13" cy="8" r="2"/><circle cx="9" cy="16" r="2"/></svg></span>舵机标定<small id="calSum">接水 --° · 深压 --° · 烧水比 --</small></span><span class="fold-cv">▾</span></div>
 <div class="fold-bd">
 <div class="fold-sub">手动控制</div>
-<div class="sv" id="deg">115°</div>
-<input type="range" id="ang" min="0" max="180" step="1" value="115" oninput="deg.textContent=this.value+'°'" onchange="go(this.value)">
+<div class="sv" id="dbgDeg">0°</div>
+<input type="range" id="dbg" min="0" max="180" value="0">
 <div class="adj">
-<button class="btn bs2" onclick="rel(-10)">−10</button><button class="btn bs2" onclick="rel(-5)">−5</button><button class="btn bs2" onclick="rel(-1)">−1</button><button class="btn bs2" onclick="rel(1)">+1</button><button class="btn bs2" onclick="rel(5)">+5</button><button class="btn bs2" onclick="rel(10)">+10</button>
+<button class="btn bs2" onclick="webSet(+dbg.value-10)">−10</button><button class="btn bs2" onclick="webSet(+dbg.value-5)">−5</button><button class="btn bs2" onclick="webSet(+dbg.value-1)">−1</button><button class="btn bs2" onclick="webSet(+dbg.value+1)">+1</button><button class="btn bs2" onclick="webSet(+dbg.value+5)">+5</button><button class="btn bs2" onclick="webSet(+dbg.value+10)">+10</button>
 </div>
 <div class="adj3">
-<button class="btn bs2 pre-safe" id="btnUp" onclick="go(CFG.up)">复位 0°</button><button class="btn bs2 pre-water" id="btnDown" onclick="go(CFG.down)">放水 115°</button><button class="btn bs2 pre-deep" id="btnMax" onclick="go(CFG.downmax)">深压 160°</button>
-</div>
-<div class="fold-tip">手动按压超过 总接水秒数 + 10 秒会自动抬起（当前 <span id="capS">46</span> 秒）</div>
-<div class="sub-sep"></div>
-<div class="fold-sub">保存标定值</div>
-<div class="ig"><div class="if2"><div class="fl">接水角度</div><input type="number" id="sv_down" min="30" max="180" value="115"></div><div class="if2"><div class="fl">深压角度</div><input type="number" id="sv_max" min="50" max="180" value="160"></div><button class="btn bsb bs2" style="flex:0 0 64px" onclick="saveServo()">保存</button></div>
-<div class="ig" style="margin-top:8px"><div class="if2"><div class="fl">总接水秒数</div><input type="number" id="sv_maxwater" min="10" max="120" value="36"></div><button class="btn bsb bs2" style="flex:0 0 64px" onclick="saveMaxWater()">保存</button></div>
-<div class="fold-tip">甩角度 = 深压角 ±3° · 10 档 = 100% = 总秒数</div>
-</div>
-</div>
-</div>
+<button class="btn bs2 pre-safe" onclick="webSet(0)">复位 0°</button><button class="btn bs2 pre-water" id="psA" onclick="webSet(+calA.value)">放水 115°</button><button class="btn bs2 pre-deep" id="psB" onclick="webSet(+calB.value)">深压 160°</button>
 </div>
 
-<div class="cf-o" id="cfReset" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>⚠️ 恢复出厂设置</h3><p>舵机角度、按键档位、定时烧水、<br>夜间静音、屏幕样式全部恢复默认<br><br>使用日志和烧水统计不受影响</p><div class="cf-b"><button class="btn" onclick="cfReset.style.display='none'">取消</button><button class="btn bd2" onclick="cfReset.style.display='none';doReset()">确认恢复</button></div></div></div>
+<div class="sub-sep"></div>
+<div class="fold-sub">标定值</div>
+<div class="ig4">
+<div class="if2"><div class="fl">接水角度</div><input type="number" id="calA" value="115" min="30" max="180"></div>
+<div class="if2"><div class="fl">深压角度</div><input type="number" id="calB" value="160" min="50" max="180"></div>
+<div class="if2"><div class="fl">总接水秒数</div><input type="number" id="calT" value="36" min="10" max="120"></div>
+<button class="btn bmp" onclick="saveServo();saveMaxWater()">保存</button>
+</div>
+<div class="notes">
+<div class="ni">手动按压超过 <b id="capS">46</b> 秒自动抬起 = 总接水秒数 + 10</div>
+<div class="ni">烧水比 <b id="ratioTxt">20.0</b> = 烧水时间 ÷ 接水时间，自动学习</div>
+</div>
+
+
+</div>
+
+</div>
+</div>
+</div><div class="cf-o" id="cfReset" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>⚠️ 恢复出厂设置</h3><p>舵机角度、按键档位、定时烧水、<br>夜间静音、屏幕样式全部恢复默认<br><br>使用日志和烧水统计不受影响</p><div class="cf-b"><button class="btn" onclick="cfReset.style.display='none'">取消</button><button class="btn bd2" onclick="cfReset.style.display='none';toast('已恢复出厂设置')">确认恢复</button></div></div></div>
 <div class="cf-o" id="cfClear" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>⚠️ 清除所有记录</h3><p>烧水统计和使用日志将被清空<br>烧水预估将重置为默认值 5 分钟</p><div class="cf-b"><button class="btn" onclick="cfClear.style.display='none'">取消</button><button class="btn bd2" onclick="cfClear.style.display='none';doClear()">确认清除</button></div></div></div>
-<div class="cf-o" id="cfYz" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>🫖 清除壶中水状态</h3><p>仅在水壶传感器失效、且你确认水已倒掉或拿出时使用<br>这会绕过"壶中有水"的防溢出拦截</p><div class="cf-b"><button class="btn" onclick="cfYz.style.display='none'">取消</button><button class="btn bd2" onclick="cfYz.style.display='none';doClearYz()">确认清除</button></div></div></div>
+<div class="cf-o" id="cfYz" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>🫖 清除壶中水状态</h3><p>仅在水壶传感器失效、且你确认水已倒掉或拿出时使用<br>这会绕过"壶中有水"的防溢出拦截</p><div class="cf-b"><button class="btn" onclick="cfYz.style.display='none'">取消</button><button class="btn bd2" onclick="cfYz.style.display='none';D.yzuv=0;D.boiled=false;renderState();toast('壶中水状态已清除')">确认清除</button></div></div></div>
 <div class="cf-o" id="cfRadar" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>📡 清除雷达记录</h3><p>所有经过时间将被清空<br>不影响使用日志和烧水统计</p><div class="cf-b"><button class="btn" onclick="cfRadar.style.display='none'">取消</button><button class="btn bd2" onclick="cfRadar.style.display='none';doClearRadar()">确认清除</button></div></div></div>
 <div class="cf-o" id="cfWater" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>💧 壶中可能有水</h3><p>上次放水中途停止，水壶里可能已经有水<br>继续放水可能溢出</p><div class="cf-b"><button class="btn" onclick="cfWater.style.display='none'">取消</button><button class="btn bd2" onclick="cfWater.style.display='none';cmdConfirm()">继续</button></div></div></div>
-</div>
+
 
 <script>
-var T=localStorage.wa_t||'',cur=0,UW=36,CS=1;
-var CFG={up:0,down:115,downmax:160,maxwater:36,low:4,high:8,style:1};
-var q=new URLSearchParams(location.search);
-if(q.get('token')){T=q.get('token');localStorage.wa_t=T;history.replaceState(null,'','/');}
-function api(p){return fetch(p+(p.indexOf('?')<0?'?':'&')+'token='+encodeURIComponent(T));}
-/* ---------- 通用 ---------- */
+var $=function(id){return document.getElementById(id)};
+var T='',D={},SESS=[],BOILS=[],SELX='',lastFseq=-1,faultAck=false,boilBusy=false;
+var ACT_SET=[{c:[21,128,61],h:'#15803D'},{c:[124,58,237],h:'#7C3AED'},{c:[180,83,9],h:'#B45309'}],actIdx=0;
+var BOIL_SET=['#1E88E5','#15803D','#EA580C'],boilIdx=0,ACT_RGB=ACT_SET[0].c;
+var DROP='<em><svg viewBox="0 0 10 14"><path d="M5 .6C5 .6 1.2 6.2 1.2 9.2a3.8 3.8 0 0 0 7.6 0C8.8 6.2 5 .6 5 .6z" stroke="#fff" stroke-width="1.3" stroke-linejoin="round"/></svg></em>';
 var toastEl=null,toastT=0;
-function toast(m,ok){if(!toastEl){toastEl=document.createElement('div');toastEl.className='toast';document.body.appendChild(toastEl)}toastEl.textContent=m;toastEl.classList.toggle('ter',ok===false);toastEl.classList.add('show');clearTimeout(toastT);toastT=setTimeout(function(){toastEl.classList.remove('show')},2200);}
-function toggleTheme(){document.body.classList.toggle('dark');try{localStorage.setItem('wa_th',document.body.classList.contains('dark')?'d':'l')}catch(e){}}  /* 图标由 CSS 按 body.dark 切换太阳/月亮 */
-function paint(r){var p=(r.value-r.min)/(r.max-r.min)*100;r.style.setProperty('--p',p+'%');}
-/* ---------- 控制：/cmd /stop /set /key ---------- */
-function lvd(v){lvv.textContent=v;lvi.textContent='≈ '+Math.round(v*UW/10)+' 秒';}
-function cmd(h){api('/cmd?level='+lv.value+'&heat='+h).then(function(r){return r.text()}).then(function(s){if(s.indexOf('可能有水')>=0){pendH=h;cfWater.style.display='flex';return}toast(s)}).catch(function(){toast('网络错误',false)});}
-var pendH=-1;
-function cmdConfirm(){if(pendH<0)return;var h=pendH;pendH=-1;api('/cmd?level='+lv.value+'&heat='+h+'&confirm=1').then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
-function stp(){api('/stop').then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
-/* 手动舵机：拖动时节流（120ms 发一次）+ 串行（上一个请求未返回不发下一个，避免乱序乱跳）+ 松手立即发最终值 */
-var setBusy=false,setPend=false,setT=0;
-/* 手动舵机控制放在「舵机标定与手动控制」折叠页里，默认折叠即防误触；滑块松手才执行、竖划滚屏 */
-function go(a){a=Math.min(180,Math.max(0,Math.round(+a||0)));cur=a;deg.textContent=a+'°';ang.value=a;paint(ang);clearTimeout(setT);setT=setTimeout(sendSet,120);}
-function sendSet(){clearTimeout(setT);if(setBusy){setPend=true;return}setBusy=true;api('/set?a='+cur).then(function(r){if(r.status==409)return r.text().then(function(s){toast(s,false)})}).catch(function(){}).then(function(){setBusy=false;if(setPend){setPend=false;sendSet()}});}
-function rel(d){go(cur+d);}
-ang.addEventListener('change',sendSet);
-function keyApi(btn,act){api('/key?btn='+btn+'&act='+act).then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
-/* ---------- 设定：/setcnt /night /mute /schedule /setlevel /setservo /setmaxwater ---------- */
-function setcnt(v){api('/setcnt?m='+v).then(function(r){return r.text()}).then(function(s){toast(s);cntUI(v)}).catch(function(){toast('网络错误',false)});}
-function cntUI(v){CS=v;cs0.className='sg'+(v==0?' act':'');cs1.className='sg'+(v==1?' act':'');}
-function setNight(v){api('/night?on='+v).then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
-function pmodeUI(v){pm0.className='sg'+(v==0?' act':'');pm1.className='sg'+(v==1?' act':'');}
-function setPmode(v){api('/setmode?m='+v).then(function(r){return r.text()}).then(function(s){toast(s);pmodeUI(v)}).catch(function(){toast('网络错误',false)});}
-function toggleMute(dev,el){el.classList.toggle('on');var on=el.classList.contains('on')?1:0;api('/mute?dev='+dev+'&muted='+(on?0:1)).then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
-function saveLevels(){api('/setlevel?low='+lvl_low.value+'&high='+lvl_high.value+'&default='+lvl_default.value).then(function(r){return r.text()}).then(function(s){toast(s);if(s.indexOf('已保存')>=0)syncKey()}).catch(function(){toast('网络错误',false)});}
-function saveServo(){api('/setservo?down='+sv_down.value+'&max='+sv_max.value).then(function(r){return r.text()}).then(function(s){toast(s);if(s.indexOf('已保存')>=0){CFG.down=+sv_down.value;CFG.downmax=+sv_max.value;btnDown.textContent='放水 '+CFG.down+'°';btnMax.textContent='深压 '+CFG.downmax+'°';}}).catch(function(){toast('网络错误',false)});}
-function saveMaxWater(){api('/setmaxwater?s='+sv_maxwater.value).then(function(r){return r.text()}).then(function(s){toast(s);UW=+sv_maxwater.value;lvd(lv.value);capS.textContent=UW+10}).catch(function(){toast('网络错误',false)});}
-function syncKey(){kl1.textContent=(lvl_low.value||'—')+'档';kl2.textContent=(lvl_high.value||'—')+'档';}
-var schModeVal=1;
-function schApply(){var tv=(sch_time.value||'07:00').split(':'),h=parseInt(tv[0]||'7',10),m=parseInt(tv[1]||'0',10),once=(schModeVal==2)?1:0;if(schModeVal==0)h=-1;api('/schedule?h='+h+'&m='+m+'&once='+once).then(function(r){return r.text()}).then(function(s){if(schModeVal==0)toast('定时已关闭');else toast('定时已设 '+((h<10?'0':'')+h)+':'+((m<10?'0':'')+m)+(once?'（仅一次）':'（每天）'))}).catch(function(){toast('网络错误',false)});}
-function schMode(m){schModeVal=m;sch_off.className='sg'+(m==0?' act':'');sch_daily.className='sg'+(m==1?' act':'');sch_once.className='sg'+(m==2?' act':'');schApply();}
-function loadSch(){api('/schedule').then(function(r){return r.json()}).then(function(j){if(j.h>=0){sch_time.value=(j.h<10?'0':'')+j.h+':'+(j.m<10?'0':'')+j.m;schModeVal=j.once?2:1}else schModeVal=0;sch_off.className='sg'+(schModeVal==0?' act':'');sch_daily.className='sg'+(schModeVal==1?' act':'');sch_once.className='sg'+(schModeVal==2?' act':'')}).catch(function(){});}
-/* ---------- 数据：/boil /log /clearlog /cfg ---------- */
-function loadBoil(){api('/boil').then(function(r){return r.json()}).then(function(j){var rt=j.avg/10;b_avg.textContent=j.avg>0?(rt*UW/60).toFixed(1)+' 分':'--';b_cnt.textContent=j.count;b_ratio.textContent=j.avg>0?rt.toFixed(1):'--';}).catch(function(){});}
-/* 使用日志：文件只读末尾 3KB，首行可能是半截残行 → 只保留以 [MM-DD 或 [-- 开头的完整记录行，倒序显示 */
-function loadLog(){api('/log').then(function(r){return r.text()}).then(function(s){var _ls=(s||'').split('\n').filter(function(x){return /^(\[\d\d-\d\d |\[--)/.test(x)});_ls.reverse();logbox.textContent=_ls.length?_ls.join('\n'):'暂无记录'}).catch(function(){logbox.textContent='加载失败'});}
-/* 雷达记录：设备每行 "[MM-DD 周X] HH:MM"（按时间顺序），这里按天聚合、倒序显示，并统计近 7 天 24 小时分布 */
-function loadRadar(){api('/radar').then(function(r){return r.text()}).then(function(s){
-  var days={},order=[],h=[],i;for(i=0;i<24;i++)h[i]=0;
-  (s||'').split('\n').forEach(function(l){var m=l.match(/^\[(\d\d-\d\d .)\] ([01]\d|2[0-3]):([0-5]\d)$/);if(!m)return;if(!days[m[1]]){days[m[1]]=[];order.push(m[1])}days[m[1]].push(m[2]+':'+m[3]);h[+m[2]]++});
-  order.reverse();
-  var d=new Date(),p=function(n){return(n<10?'0':'')+n},today=p(d.getMonth()+1)+'-'+p(d.getDate())+' '+'日一二三四五六'[d.getDay()];
-  var wk=0,html=[];order.forEach(function(k,idx){if(idx<7)wk+=days[k].length;html.push('<b>['+k+']</b> '+days[k].length+' 次&nbsp;&nbsp;'+days[k].join(' '))});
-  rToday.textContent=(order.length&&order[0]===today)?days[today].length:0;rWeek.textContent=wk;rDays.textContent=order.length;
-  var mx=Math.max.apply(null,h)||1,bar='';for(i=0;i<24;i++)bar+='<i class="'+(h[i]?'hot':'')+'" style="height:'+Math.round(h[i]/mx*100)+'%"></i>';hrs.innerHTML=bar;
-  rlogs.innerHTML=html.length?html.join('<br>'):'暂无记录';
-}).catch(function(){rlogs.textContent='加载失败'});}
-function doClearYz(){api('/clearyzuv').then(function(r){return r.text()}).then(function(s){toast(s)}).catch(function(){toast('网络错误',false)});}
-function doClearRadar(){api('/clearradar').then(function(r){return r.text()}).then(function(s){toast(s);loadRadar()}).catch(function(){toast('网络错误',false)});}
-function clearLog(){cfClear.style.display='flex';}
-function doClear(){api('/clearlog').then(function(r){return r.text()}).then(function(s){toast(s);loadBoil();loadLog()}).catch(function(){toast('网络错误',false)});}
-function doReset(){api('/resetdefault').then(function(r){return r.text()}).then(function(s){toast(s);setTimeout(function(){location.reload()},900)}).catch(function(){toast('网络错误',false)});}
-function loadCfg(){api('/cfg').then(function(r){return r.json()}).then(function(j){CFG=j;btnDown.textContent='放水 '+j.down+'°';btnMax.textContent='深压 '+j.downmax+'°';sv_down.value=j.down;sv_max.value=j.downmax;sv_maxwater.value=j.maxwater;lvl_low.value=j.low;lvl_high.value=j.high;lvl_default.value=(j.default!==undefined?j.default:j.cloud);UW=j.maxwater;capS.textContent=UW+10;cntUI(j.style);syncKey();pmodeUI(j.pmode);lvd(lv.value);cur=j.down;deg.textContent=j.down+'°';ang.value=j.down;paint(ang);loadBoil();}).catch(function(){});}
-/* ---------- 状态轮询 /state：三格 + 静音胶囊 + 舵机 + 吸顶条 ---------- */
-var lastFseq=-1,faultAck=false;  // 故障提醒序号：固件每 5 分钟重复提醒时 +1，页面重新弹出；点"知道了"只隐藏到下次提醒
-function bar(j){
-  var ph=j.phase||'',on=!!ph;
-  if(j.fault){if(j.fseq!==lastFseq){lastFseq=j.fseq;faultAck=false}on=!faultAck;tbBtn.textContent='知道了'}
-  else{if(lastFseq>=0){lastFseq=-1;faultAck=false}tbBtn.textContent='停止'}
-  topbar.classList.toggle('show',on);document.body.classList.toggle('bar',on);  // 出现时页面下推 64px，不遮标题行
-  bWater.classList.remove('run');bHeat.classList.remove('run');bBoil.classList.remove('run');
-  if(j.fault){tbLb.textContent='⚠ 持续加热超时';tbCd.textContent='请检查水壶';tbDot.style.background='var(--red)';return}
-  if(!on)return;
-  var b=(j.op=='接水')?bWater:(j.op=='只加热'?bHeat:bBoil);if(b)b.classList.add('run');
-  tbLb.textContent=j.op+(j.op=='只加热'?'':' '+j.lv+'档');
-  tbCd.textContent=(j.remain<0)?'':((j.over?'超时 ':'')+j.remain+' 秒');
-  tbDot.style.background=j.heat?'var(--red)':(ph=='press'?'var(--warn)':'var(--blue)');
-}
-function spClick(){if(tbBtn.textContent=='知道了'){faultAck=true;topbar.classList.remove('show')}else stp();}
-var stFail=0,prevPhase='';
-/* 状态提示行：优先级 水已烧好 > 可能有水 > 水壶不在 */
-function renderNote(j){var t='',c='';if(j.yzuv==2&&j.boiled){t='水已烧好，记得喝';c='ok'}else if(j.yzuv==1){t='壶中可能有水，再接水会先提醒';c='info'}else if(j.kettle===0){t='没检测到水壶，请放回';c='warn'}if(!t){note.className='note';return}note.className='note show '+c;noteIco.textContent=c==='ok'?'✓':(c==='info'?'💧':'🫖');noteTxt.textContent=t}
-function tick(){api('/state').then(function(r){return r.json()}).then(function(j){
-  stFail=0;live.classList.remove('off');liveTxt.textContent='在线';
-  g_heat.classList.toggle('on',!!j.heat);v_heat.textContent=j.heat?'加热中':'待机';
-  g_kettle.classList.toggle('on',!!j.kettle);v_kettle.textContent=j.kettle?'在位':'不在';
-  g_yzuv.classList.toggle('on',j.yzuv>0);g_yzuv.style.setProperty('--ac',j.yzuv==2?'var(--blue)':'var(--warn)');v_yzuv.textContent=j.yzuv==2?(j.boiled?'已烧开':'有水'):(j.yzuv==1?'可能有水':'无水');
-  if(typeof j.voice_muted!=='undefined')sw_voice.className='sbtn'+(j.voice_muted?'':' on');
-  if(typeof j.beep_muted!=='undefined')sw_beep.className='sbtn'+(j.beep_muted?'':' on');
-  if(j.servo!==undefined){var a=Math.max(0,Math.min(180,+j.servo||0));svDeg.textContent=a;var rad=(a-90)*Math.PI/180;svArm.setAttribute('x2',(28+19*Math.cos(rad)).toFixed(1));svArm.setAttribute('y2',(28+19*Math.sin(rad)).toFixed(1));}
-  if(j.phase!==undefined)bar(j);
-  if(j.yzuv!==undefined){renderNote(j);if(prevPhase==='boil'&&!j.phase&&j.boiled)toast('✓ 烧水完成');prevPhase=j.phase||'';}  // 亲眼看到烧水结束才弹一次
-  if(j.heap!==undefined){var used=Math.max(0,81920-j.heap),mp=Math.round(used/81920*100);memPct.textContent=(100-mp)+'%';memPct.style.color=(100-mp)<15?'var(--red)':(mp>70?'var(--warn)':'var(--txt)');memTxt.textContent='内存 · '+Math.round(j.heap/1024)+' KB';memBar.style.width=mp+'%';memBar.style.background=mp>85?'var(--red)':(mp>70?'var(--warn)':'var(--grn)');}
-  if(j.rd!==undefined){rdShort.textContent=j.rd?'有人':'无人';rdTxt.textContent='开机触发 '+(j.re||0)+' 次';rdDot.className='rddot'+(j.rd?' on':'');}
-  if(j.yzuv!==undefined){yzTxt.textContent=j.yzuv==2?(j.boiled?'已烧开':'有水'):(j.yzuv==1?'可能有水':'无水');yzTxt.style.color=j.yzuv==2?(j.boiled?'var(--grn)':'var(--blue)'):(j.yzuv==1?'var(--warn)':'var(--txt3)');}  /* 雷达测试：对着它挥手，信号应变成高、次数增加 */
-}).catch(function(){if(++stFail>=4){live.classList.add('off');liveTxt.textContent='离线'}});}  // 连续 2 秒拿不到状态 → 顶部显示离线
-
-/* ---------- OLED 镜像：拉取显存 → 逐像素绘制（2 倍分辨率） ---------- */
-var octx=oled.getContext('2d'),mTimer=null;
-octx.fillStyle='#000';octx.fillRect(0,0,256,128);
-function drawOLED(u8){
-  if(!u8||u8.length<1024)return;
-  octx.fillStyle='#000';octx.fillRect(0,0,256,128);octx.fillStyle='#fff';
-  for(var y=0;y<64;y++){var page=y>>3,bit=y&7,base=page*128;for(var x=0;x<128;x++){if((u8[base+x]>>bit)&1)octx.fillRect(x*2,y*2,2,2);}}  // u8g2 显存 = SSD1306 页格式，最低位是最上面一行
-}
-function pollMirror(){
-  if(document.hidden)return;
-  fetch('/screen?token='+encodeURIComponent(T)).then(function(r){return r.arrayBuffer()}).then(function(ab){drawOLED(new Uint8Array(ab))}).catch(function(){});
-}
-function startMirror(){if(mTimer)clearInterval(mTimer);mTimer=setInterval(pollMirror,500);pollMirror();}
-document.addEventListener('visibilitychange',function(){if(!document.hidden){pollMirror();tick();}});  // 回到前台立即刷新一次；后台期间两路轮询都暂停
-
-/* ---------- 模拟按键：短按/双击/长按（与设备 OneButton 手势一致）----------
-   用 Pointer 事件：触摸后浏览器不会再补发合成鼠标事件（不会一次点击算两次）；
-   .keybtn 为 touch-action:pan-y，手指一滑动浏览器就发 pointercancel → 取消按压，滚屏不会误触 */
-function bindSimKey(el,btn){
-  var t1=0,t2=0,longFired=false,lastUp=0,pending=false,pressed=false,t0=0;
-  function fb(){el.classList.add('did');setTimeout(function(){el.classList.remove('did')},600);if(navigator.vibrate)navigator.vibrate(12)}  /* 立即给反馈：高亮 + 触感，不等设备回复 */
-  /* 与物理按键（OneButton 默认 clickTicks=500 / pressTicks=800）一致：按住≥800ms=长按（到时即发）；<800ms 松手=单击候选，500ms 内再按一次=双击 */
-  function start(e){if(e.pointerType==='mouse'&&e.button!==0)return;pressed=true;longFired=false;t0=Date.now();el.classList.add('down');fb();t1=setTimeout(function(){if(!pressed)return;longFired=true;el.classList.remove('down');keyApi(btn,'long')},800);}
-  function end(){if(!pressed)return;pressed=false;el.classList.remove('down');clearTimeout(t1);if(longFired)return;if(Date.now()-t0<50)return;var now=Date.now();if(pending&&now-lastUp<500){pending=false;clearTimeout(t2);keyApi(btn,'double');}else{pending=true;clearTimeout(t2);t2=setTimeout(function(){if(pending){pending=false;keyApi(btn,'short');}},500);}lastUp=now;}
-  function cancel(){pressed=false;clearTimeout(t1);el.classList.remove('down');}  /* 滑动取消：不影响已松手等待判定的单击 */
-  el.addEventListener('pointerdown',start);el.addEventListener('pointerup',end);el.addEventListener('pointercancel',cancel);el.addEventListener('pointerleave',cancel);
-  el.addEventListener('contextmenu',function(e){e.preventDefault()});  // 长按不弹系统菜单
-}
-/* ---------- 启动 ---------- */
-function start(){tick();setInterval(function(){if(!document.hidden)tick();},500);loadSch();loadBoil();loadLog();loadRadar();startMirror();bindSimKey(wk1,1);bindSimKey(wk2,2);loadCfg();paint(lv);}  // 页面在后台时不轮询，多开网页零开销
-/* 登录：回车或点解锁都走这里。失败时给出可见提示（红字 + 输入框抖动），不再只清空输入框 */
-function login(){T=(pw.value||'').trim();if(!T){pinMsg.textContent='请输入密码';return}btnLogin.textContent='验证中…';btnLogin.disabled=true;pinMsg.textContent='';api('/state').then(function(r){btnLogin.textContent='解锁';btnLogin.disabled=false;if(r.ok){localStorage.wa_t=T;gate.style.display='none';app.style.display='';start();}else{pw.classList.add('error');setTimeout(function(){pw.classList.remove('error')},400);pw.value='';pinMsg.textContent='密码错误';}}).catch(function(){btnLogin.textContent='解锁';btnLogin.disabled=false;pinMsg.textContent='连不上设备，请检查 WiFi'});}
-if(T){api('/state').then(function(r){if(r.ok){gate.style.display='none';app.style.display='';start();}}).catch(function(){});}
+function toast(m){if(!toastEl){toastEl=document.createElement('div');toastEl.className='toast';document.body.appendChild(toastEl)}toastEl.textContent=m;toastEl.classList.add('show');clearTimeout(toastT);toastT=setTimeout(function(){toastEl.classList.remove('show')},2200)}
+function seg(el){el.parentElement.querySelectorAll('.sg').forEach(function(x){x.classList.remove('act')});el.classList.add('act')}
+function togSect(h){h.parentElement.classList.toggle('open')}
+function toggleTheme(){document.body.classList.toggle('dark');try{localStorage.setItem('wa_th',document.body.classList.contains('dark')?'d':'l')}catch(e){}}
 try{if(localStorage.wa_th==='d'){document.body.classList.add('dark')}}catch(e){}
-document.getElementById('pw').addEventListener('keydown',function(e){if(e.key==='Enter')login();});
-</script></body></html>
+function paint(r){var p=(r.value-r.min)/(r.max-r.min)*100;r.style.setProperty('--p',p+'%')}
+function p2(n){return(n<10?'0':'')+n}
+try{actIdx=parseInt(localStorage.wa_ai||'0',10)||0;ACT_RGB=ACT_SET[actIdx%3].c;document.documentElement.style.setProperty('--act',ACT_SET[actIdx%3].h);
+boilIdx=parseInt(localStorage.wa_bi||'0',10)||0;document.documentElement.style.setProperty('--boil',BOIL_SET[boilIdx%3])}catch(e){}
+
+/* ---------- 网络 ---------- */
+function api(p){return fetch(p+(p.indexOf('?')<0?'?':'&')+'token='+encodeURIComponent(T))}
+function needAuth(){var g=$('gate');if(g)g.style.display='flex'}
+function login(){
+  T=($('pw').value||'').trim();
+  if(!T){$('pinMsg').textContent='请输入密码';return}
+  $('btnLogin').textContent='验证中…';$('btnLogin').disabled=true;
+  api('/cfg').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    try{localStorage.wa_t=T}catch(e){}
+    $('gate').style.display='none';$('btnLogin').textContent='解锁';$('btnLogin').disabled=false;
+    fillCfg(j);startApp();
+  }).catch(function(){
+    $('pinMsg').textContent='密码不对，再试一次';$('btnLogin').textContent='解锁';$('btnLogin').disabled=false;
+  })
+}
+(function(){var q=new URLSearchParams(location.search);
+ if(q.get('token')){T=q.get('token');try{localStorage.wa_t=T}catch(e){}history.replaceState(null,'','/')}
+ else{try{T=localStorage.wa_t||''}catch(e){}}})();
+
+/* ---------- 状态渲染 ---------- */
+function renderState(){
+  var j=D;
+  if(j.heap!==undefined){var used=Math.max(0,81920-j.heap),mp=Math.round(used/81920*100);
+    $('memPct').textContent=(100-mp)+'%';$('memPct').style.color=(100-mp)<15?'var(--red)':(mp>70?'var(--warn)':'var(--txt)');
+    $('memTxt').textContent='内存 · '+Math.round(j.heap/1024)+' KB';$('memBar').style.width=mp+'%'}
+  $('rdShort').textContent=j.rd?'有人':'无人';$('rdDot').className='rddot'+(j.rd?' on':'');$('rdTxt').textContent='开机触发 '+(j.re||0)+' 次';
+  if(j.up!==undefined){$('upTxt').textContent=fmtUp(j.up)}
+  var c=$('cHeat');c.classList.toggle('on',!!j.heat);c.querySelector('.v').textContent=j.heat?'加热中':'待机';
+  c=$('cPot');c.classList.toggle('on',!!j.kettle);c.querySelector('.v').textContent=j.kettle?'在位':'不在';
+  c=$('cWater');c.classList.toggle('on',j.yzuv>0);c.style.setProperty('--ac',j.yzuv==2?'var(--blue)':'var(--warn)');
+  c.querySelector('.v').textContent=j.yzuv==2?(j.boiled?'已烧开':'有水'):(j.yzuv==1?'可能有水':'无水');
+  if(j.servo!==undefined){$('svDeg').textContent=j.servo;$('svArm').setAttribute('transform','rotate('+j.servo+' 28 28)');$('dbgDeg').textContent=j.servo+'°';
+    if(document.activeElement!==$('dbg'))$('dbg').value=j.servo}
+  $('lvlN').textContent=j.lv||$('lvl').value;$('lvlS').textContent='≈ '+Math.round((j.lv||1)*D.max/10)+' 秒';
+  $('lvlSum').textContent=(j.lv||$('lvl').value)+' 档 · ≈ '+Math.round((j.lv||1)*(D.max||36)/10)+' 秒';
+  $('capS').textContent=(D.max||36)+10;
+  renderNote();renderTopbar();
+}
+function fmtUp(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h>0?h+' 时 '+m+' 分':(m>0?m+' 分':s+' 秒')}
+function renderNote(){
+  var n=$('note'),ico=$('noteIco'),txt=$('noteTxt'),t='',c='';
+  if(D.yzuv==2&&D.boiled){t='水已烧开，待转移';c='ok'}
+  else if(D.yzuv==1){t='壶中可能有水，放水会先提醒';c='info'}
+  else if(D.kettle==0){t='水壶不在位';c='warn'}
+  n.className='note'+(t?' show '+c:'');ico.textContent=c==='warn'?'!':'✓';txt.textContent=t;
+}
+function renderTopbar(){
+  var j=D,on=false,lb='',cd='';
+  if(j.fault){lb='持续加热超时';if(j.fseq!==lastFseq){lastFseq=j.fseq;faultAck=false}on=!faultAck;$('tbBtn').textContent='知道了'}
+  else{if(lastFseq>=0){lastFseq=-1;faultAck=false}
+    if(j.phase){var m={water:'接水中',boil:'烧水中',heat:'加热中'};lb=m[j.phase]||'操作中';on=true}
+    $('tbBtn').textContent='停止'}
+  if(on&&j.remain>0)cd=j.remain+'s';
+  $('topbar').classList.toggle('show',on);
+  if(on){$('tbLb').textContent=lb+(j.lv?' · '+j.lv+' 档':'');$('tbCd').textContent=cd}
+  document.body.classList.toggle('bar',on);
+}
+function spClick(){if(D.fault){faultAck=true;renderTopbar();return}doStop()}
+function drawOLED(u8){
+  var cv=$('oled'),g=cv.getContext('2d');g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);g.fillStyle='#fff';
+  for(var pg=0;pg<8;pg++)for(var x=0;x<128;x++){var b=u8[pg*128+x];if(!b)continue;
+    for(var bit=0;bit<8;bit++)if(b>>bit&1)g.fillRect(x*2,pg*16+bit*2,2,2)}
+}
+
+/* ---------- 控制 ---------- */
+function cmd(heat){api('/cmd?heat='+heat+'&level='+(D.selLvl||$('lvl').value)+(heat==1?'&confirm=0':'')).then(function(r){return r.text()}).then(function(t){
+  if(/可能有水/.test(t)){$('cfWater').style.display='flex'}else toast(t);tick()})}
+function cmdConfirm(){api('/cmd?heat=1&level='+($('lvl').value)+'&confirm=1').then(function(r){return r.text()}).then(function(t){toast(t);tick()})}
+function doStop(){api('/stop').then(function(r){return r.text()}).then(function(t){toast(t||'已停止');tick()})}
+function doMute(btn,name){var muted=btn.classList.contains('on');var q=(name==='语音')?'voice':'beep';
+  api('/mute?dev='+q+'&muted='+(muted?0:1)).then(function(){btn.classList.toggle('on');toast(name+(muted?'已开启':'已静音'))})}
+function setNight(on){api('/night?on='+(on?1:0)).then(function(){toast('夜间静音已'+(on?'开启':'关闭'))})}
+function setCnt(m){api('/setcnt?m='+m).then(function(){toast('屏幕倒计时：'+(m?'分开显示':'同屏显示'))})}
+function schMode(m){if(m===0){api('/schedule?h=-1&m=0').then(function(){toast('定时烧水已关闭')});return}
+  var t=$('schTime').querySelector('input'),v=t.value.split(':');api('/schedule?h='+(+v[0])+'&m='+(+v[1])+(m===2?'&once=1':'')).then(function(){toast('定时烧水：'+(m===2?'仅一次 ':'每天 ')+t.value)})}
+function webSet(a){a=Math.max(0,Math.min(180,+a||0));$('dbg').value=a;$('dbgDeg').textContent=a+'°';
+  api('/set?a='+a).then(function(){syncKeyLbl();tick()})}
+function syncKeyLbl(){paint($('dbg'))}
+function saveLevels(){api('/setlevel?low='+$('k1').value+'&high='+$('k2').value+'&dev=3&token='+encodeURIComponent(T)).then(function(){toast('已保存：KEY1 '+$('k1').value+' 档 / KEY2 '+$('k2').value+' 档')});updSetSum()}
+function saveServo(){api('/setservo?down='+$('calA').value+'&max='+$('calB').value).then(function(){toast('接水角 '+$('calA').value+'° / 深压角 '+$('calB').value+'° 已保存');loadCfg()})}
+function saveMaxWater(){api('/setmaxwater?s='+$('calT').value).then(function(){toast('总接水秒数 '+$('calT').value+' 秒已保存');loadCfg()})}
+function doClear(){api('/clearlog').then(function(){toast('记录已清除');loadLogs()})}
+function doClearRadar(){api('/clearradar').then(function(){toast('雷达记录已清除');loadLogs()})}
+function cycleAct(e){if(e)e.stopPropagation();actIdx=(actIdx+1)%ACT_SET.length;ACT_RGB=ACT_SET[actIdx].c;
+  document.documentElement.style.setProperty('--act',ACT_SET[actIdx].h);try{localStorage.wa_ai=actIdx}catch(x){};activityRender()}
+function cycleBoil(e){if(e)e.stopPropagation();boilIdx=(boilIdx+1)%BOIL_SET.length;
+  document.documentElement.style.setProperty('--boil',BOIL_SET[boilIdx]);try{localStorage.wa_bi=boilIdx}catch(x){};activityRender()}
+function toggleMenu(e){e.stopPropagation();var w=e.currentTarget.parentElement,was=w.classList.contains('open');closeMenu();if(!was)w.classList.add('open')}
+function closeMenu(){document.querySelectorAll('.menu-wrap.open').forEach(function(w){w.classList.remove('open')})}
+document.addEventListener('click',closeMenu);
+
+/* ---------- 记录 ---------- */
+var WD=['日','一','二','三','四','五','六'];
+function curDayKey(){var d=new Date();return p2(d.getMonth()+1)+'-'+p2(d.getDate())+' '+WD[d.getDay()]}
+function dkeyFrom(md){var d=new Date(),m=d.getMonth()+1,day=d.getDate();return p2(m)+'-'+p2(day)}
+function mins(hm){return (+hm.slice(0,2))*60+ +hm.slice(3)}
+function hhmm(m){var h=Math.floor(m/60),mm=m%60;return p2(h)+':'+p2(mm)}
+function fmtMin(mt){return mt>=60?(Math.floor(mt/60)+' 时 '+(mt%60)+' 分'):(mt+' 分')}
+function parseRadar(txt){
+  var days={},order=[];
+  txt.split('\n').forEach(function(ln){
+    var m=ln.match(/^\[(\d\d-\d\d) (.)\] (\d\d):(\d\d)/);if(!m)return;
+    var d=m[1]+' '+m[2],t=(+m[3])*60+ +m[4];
+    if(!days[d]){days[d]=[];order.push(d)}days[d].push(t)});
+  var out=[];
+  order.forEach(function(d){
+    var arr=days[d].sort(function(a,b){return a-b}),start=arr[0],prev=arr[0],cnt=1;
+    for(var i=1;i<=arr.length;i++){
+      var cur=arr[i];
+      if(i===arr.length||cur-prev>5){
+        if(start===prev)out.push({d:d,s:start,e:start+1,k:'P'});
+        else out.push({d:d,s:start,e:prev+1,k:'S'});
+        if(i<arr.length){start=cur}prev=cur;
+      }else prev=cur;
+    }
+  });
+  return out;
+}
+function parseBoils(txt){
+  var out=[];
+  txt.split('\n').forEach(function(ln){
+    var m=ln.match(/^\[(\d\d-\d\d) (.) (\d\d):(\d\d)\]\s*(.*)$/);if(!m)return;
+    out.push({d:m[1]+' '+m[2],m:(+m[3])*60+ +m[4],txt:m[5]});
+  });
+  return out;
+}
+function hourStat(d,h){var m=0,c=0,hs=h*60,he=hs+60;
+  SESS.forEach(function(x){if(x.d!==d)return;if(x.k==='S')m+=Math.max(0,Math.min(x.e,he)-Math.max(x.s,hs));else if(x.s>=hs&&x.s<he)m+=1});
+  BOILS.forEach(function(b){if(b.d===d&&b.m>=hs&&b.m<he)c++});
+  return {m:m,c:c}}
+function trackHTML(d){var tl='';
+  SESS.forEach(function(x){if(x.d!==d)return;var L=(x.s/1440*100).toFixed(2)+'%',W=(x.k==='S'?Math.max(0.25,(x.e-x.s)/1440*100):0.12).toFixed(2)+'%';
+    tl+=(x.k==='S'?'<b style="left:'+L+';width:'+W+'"></b>':'<u style="left:'+L+'"></u>')});
+  BOILS.forEach(function(b){if(b.d===d)tl+='<s style="left:'+(b.m/1440*100).toFixed(2)+'%"></s>'});
+  return tl}
+function activityRender(){
+  var days=[];SESS.forEach(function(x){if(days.indexOf(x.d)<0)days.push(x.d)});
+  var tk=curDayKey(),today=(days.indexOf(tk)>=0?tk:(days[days.length-1]||'')),sel=SELX||today;
+  var g='',hx='<span></span>';for(var h=0;h<24;h++)hx+='<span>'+(h%6===0?h:'')+'</span>';
+  days.slice(-7).forEach(function(d){
+    g+='<div class="hrow'+(d===sel?' sel':'')+'" data-d="'+d+'"><span class="dl">'+d.slice(-1)+'</span>';
+    for(var h=0;h<24;h++){var t=hourStat(d,h),ga=Math.min(1,t.m/45);
+      g+='<i data-d="'+d+'" style="'+(ga?'background:rgba('+ACT_RGB.join(',')+','+(0.15+ga*0.85).toFixed(2)+')':'')+'" title="'+d+' '+h+':00 · 活动 '+t.m+' 分钟 · 烧水 '+t.c+' 次">'+(t.c?DROP:'')+(t.c>1?DROP:'')+'</i>'}
+    g+='</div>'});
+  $('xm').innerHTML=g;$('xmX').innerHTML=hx;
+  var td=SESS.filter(function(x){return x.d===sel}),st=td.filter(function(x){return x.k==='S'}),ps=td.filter(function(x){return x.k==='P'}),
+      bo=BOILS.filter(function(b){return b.d===sel}),mt=st.reduce(function(a,x){return a+x.e-x.s},0);
+  $('xtT').innerHTML=(sel===today?'今天':sel)+' · 活动 '+fmtMin(mt)+' · 停留 '+st.length+' 段 · 路过 '+ps.length+' 次 · <b>烧水 '+bo.length+' 次</b>';
+  $('xt').innerHTML=trackHTML(sel);
+  var bt=BOILS.filter(function(b){return b.d===today}).length;
+  $('bSum').textContent='今日 '+bt+' 次';
+  $('bWeek').textContent=BOILS.length+' 次';
+  $('bToday').textContent=(BOILS.length/7).toFixed(1)+' 次';
+  $('bLast').textContent=BOILS.length?hhmm(BOILS[BOILS.length-1].m):'--';
+  var tst=SESS.filter(function(x){return x.d===today&&x.k==='S'}),tps=SESS.filter(function(x){return x.d===today&&x.k==='P'}),tmt=tst.reduce(function(a,x){return a+x.e-x.s},0);
+  $('rSum').textContent='今日 '+fmtMin(tmt)+' · 路过 '+tps.length+' 次';
+  var allMin=0,allDays={};
+  days.slice(-7).forEach(function(d){SESS.forEach(function(x){if(x.d!==d||x.k!=='S')return;allMin+=x.e-x.s;allDays[d]=1})});
+  $('rToday').textContent=fmtMin(Math.round(allMin/Math.max(1,Object.keys(allDays).length)));
+  $('rPass').textContent=tps.length+' 次';
+  var bk=[],bs=[];for(var k=0;k<24;k++){var sm=0;days.slice(-7).forEach(function(d){sm+=hourStat(d,k).m});bs.push(sm)}
+  var bi=bs.indexOf(Math.max.apply(null,bs));$('rBest').textContent=Math.max.apply(null,bs)>0?bi+'–'+(bi+1)+' 点':'--';
+  var rows=[];days.slice().reverse().forEach(function(d){
+    var xs=SESS.filter(function(x){return x.d===d}),ss=xs.filter(function(x){return x.k==='S'}),pp=xs.filter(function(x){return x.k==='P'}),mm=ss.reduce(function(a,x){return a+x.e-x.s},0);
+    rows.push('<span class="day"><b>['+d+']</b> '+ss.length+' 段停留 · '+fmtMin(mm)+' · 路过 '+pp.length+' 次<span class="tm">'+xs.map(function(x){return x.k==='S'?'<b>'+hhmm(x.s)+'–'+hhmm(x.e)+'</b>':hhmm(x.s)}).join(' &nbsp;')+'</span></span>')});
+  $('rlogs').innerHTML=rows.join('<br>')||'暂无记录';
+  var bl=BOILS.filter(function(b){return b.d===sel});
+  $('logs').textContent=logText||'暂无记录';
+}
+var logText='';
+function dl(name,text){var b=new Blob(['\ufeff'+text],{type:'text/csv;charset=utf-8'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(function(){URL.revokeObjectURL(a.href);a.remove()},500)}
+function exportRadar(){var rows=['日期,开始,结束,分钟,类型'];
+  SESS.slice().reverse().forEach(function(x){rows.push(x.d+','+hhmm(x.s)+','+hhmm(x.e)+','+(x.k==='S'?x.e-x.s:0)+','+(x.k==='S'?'停留':'路过'))});
+  dl('radar_'+dkeyFrom()+'.csv',rows.join('\n'));toast('已导出 '+(rows.length-1)+' 条雷达记录')}
+function exportBoil(){var ls=(logText||'').split('\n').filter(function(x){return x.trim()});
+  dl('boil_'+dkeyFrom()+'.csv','时间,内容\n'+ls.map(function(l){var m=l.match(/^\[([^\]]+)\]\s*(.*)$/);return m?'"'+m[1]+'","'+m[2].replace(/"/g,'""')+'"':''}).filter(Boolean).join('\n'));
+  toast('已导出 '+ls.length+' 条烧水记录')}
+function loadLogs(){
+  api('/radar').then(function(r){return r.text()}).then(function(t){SESS=parseRadar(t)}).catch(function(){}).then(function(){
+    return api('/log').then(function(r){return r.text()}).then(function(t){logText=t;BOILS=parseBoils(t)}).catch(function(){})
+  }).then(function(){activityRender()})
+}
+
+/* ---------- 配置 ---------- */
+function fillCfg(j){
+  D.up=j.up;D.max=j.maxwater;D.down=j.down;D.downmax=j.downmax;
+  $('calA').value=j.down;$('calB').value=j.downmax;$('calT').value=j.maxwater;
+  $('k1').value=j.low;$('k2').value=j.high;$('k3').value=j.default;
+  $('psA').textContent='放水 '+j.down+'°';$('psB').textContent='深压 '+j.downmax+'°';
+  $('calSum').textContent='接水 '+j.down+'° · 深压 '+j.downmax+'° · 烧水比 '+(j.ratio||'--');
+  updSetSum();
+  document.querySelectorAll('.seg .sg').forEach(function(b){b.classList.remove('act')});
+  var segs=document.querySelectorAll('.seg');
+  segs.forEach(function(sg){
+    var bs=sg.querySelectorAll('.sg');
+    if(sg.textContent.indexOf('只放水')>=0){bs[j.pmode?1:0].classList.add('act')}
+    else if(sg.textContent.indexOf('同屏')>=0){bs[j.style?1:0].classList.add('act')}
+    else if(sg.textContent.indexOf('关闭')>=0){bs[j.sched<0?0:(j.schedOnce?2:1)].classList.add('act')}
+  });
+  if(j.sched>=0){var h=Math.floor(j.sched/60),m=j.sched%60;$('schTime').querySelector('input').value=p2(h)+':'+p2(m)}
+  if(j.night!==undefined){var sw=document.querySelectorAll('.row .sw')[0];if(sw)sw.classList.toggle('on',!!j.night)}
+}
+function updSetSum(){$('setSum').textContent='档位 '+$('k1').value+' / '+$('k2').value+' / '+$('k3').value}
+function loadCfg(){api('/cfg').then(function(r){return r.json()}).then(function(j){fillCfg(j)}).catch(function(){})}
+
+/* ---------- 轮询 ---------- */
+function tick(){
+  api('/state').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){
+    D=j;renderState();
+  }).catch(function(){});
+  api('/screen').then(function(r){return r.arrayBuffer()}).then(function(ab){drawOLED(new Uint8Array(ab))}).catch(function(){});
+}
+
+function bindKey(id,btn){
+  var el=$(id),t0=0,timer=0,lastTap=0;
+  el.addEventListener('pointerdown',function(){t0=Date.now();el.classList.add('down');clearTimeout(timer);
+    timer=setTimeout(function(){el.classList.remove('down');t0=0;keyAct(btn,'long')},800)});
+  el.addEventListener('pointerup',function(){el.classList.remove('down');clearTimeout(timer);
+    if(!t0)return;var dt=Date.now()-t0;t0=0;if(dt>=800)return;
+    var now=Date.now();
+    if(now-lastTap<500){lastTap=0;keyAct(btn,'double')}
+    else{lastTap=now;setTimeout(function(){if(lastTap===now){lastTap=0;keyAct(btn,'short')}},500)}});
+  el.addEventListener('pointercancel',function(){el.classList.remove('down');clearTimeout(timer);t0=0});
+}
+function keyAct(btn,act){api('/key?btn='+btn+'&act='+act).then(function(r){return r.text()}).then(function(t){toast(t);tick()})}
+
+var logTick=0;
+function startApp(){
+  bindKey('wk1',1);bindKey('wk2',2);
+  $('dbg').addEventListener('change',function(){webSet(+this.value)});
+  $('lvl').addEventListener('input',function(){paint(this);$('lvlN').textContent=this.value;$('lvlS').textContent='≈ '+Math.round(this.value*(D.max||36)/10)+' 秒';$('lvlSum').textContent=this.value+' 档 · ≈ '+Math.round(this.value*(D.max||36)/10)+' 秒'});
+  tick();loadCfg();loadLogs();
+  setInterval(function(){tick();if(++logTick%20===0)loadLogs()},500);
+  setInterval(function(){$('calSum').textContent='接水 '+$('calA').value+'° · 深压 '+$('calB').value+'° · 烧水比 '+($('ratioTxt')?$('ratioTxt').textContent:'--')},2000);
+}
+$('xm').addEventListener('click',function(e){var el=e.target;while(el&&el!==this&&!(el.getAttribute&&el.getAttribute('data-d')))el=el.parentElement;
+  var d=el&&el.getAttribute&&el.getAttribute('data-d');if(d){SELX=d;activityRender()}});
+document.addEventListener('input',function(e){if(e.target&&e.target.id==='lvl'){paint(e.target)}});
+document.addEventListener('input',function(e){if(e.target&&/^k[123]$/.test(e.target.id))updSetSum()});
+(function(){
+  if(!T){needAuth();return}
+  api('/cfg').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(j){$('gate').style.display='none';fillCfg(j);startApp()}).catch(needAuth);
+})();
+</script>
+</body></html>
 )=====";
 
 void web_oled_ip(const char *line1, const char *line2)  // 屏幕显示地址（保持显示，被业务画面自然覆盖）
