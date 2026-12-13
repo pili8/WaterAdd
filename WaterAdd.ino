@@ -30,7 +30,7 @@ Ticker voice_ticker;  // 延迟语音播报专用（原来借用 jxre_ticker，�
 
 OneButton KEY2(0, true);     // 按钮2，触发时低电平
 OneButton KEY1(14, true);    // 按钮1
-OneButton KEY13(13, true);  // 雷达：低有效（有人时模块拉低）。2026-12-13 用户指示改低有效实测——高有效下 rd 恒为 1、re 恒为 0，雷达完全无响应；引擎内部上拉保留（高电平=无人，安全）
+OneButton KEY13(13, false);  // 雷达，触发时高电平（与用户老固件 esp_Net-6.1 完全一致：高有效 + 内部上拉）
 OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 #define KEY12Pin 12          // 接近开关，用于直接读取引脚电平
 #define KEY22Pin 2           // 烧水指示器(红灯)，触发时低电平
@@ -42,7 +42,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.9.6"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.9.12"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -605,7 +605,7 @@ void loop() {
   KEY1.tick();
   KEY12.tick();
   KEY13.tick();
-  radar_raw = (digitalRead(13) == LOW) ? 1 : 0;  // 低有效：低电平=有人。统一成 rd=1 表示"有人"，网页圆点逻辑不用改
+  radar_raw = digitalRead(13);  // 雷达原始电平（调试卡显示用）
   RX_su();              //串口接受
   wifi_retry_tick();  // 热点兜底模式下继续尝试连家里 WiFi（连上自动关热点）
   if (!ota_ready && WiFi.status() == WL_CONNECTED) {  // 开机 45 秒内没连上 WiFi 的补启动：连上后再开 OTA，否则永远只能 USB 烧录
