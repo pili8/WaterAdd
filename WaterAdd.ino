@@ -30,7 +30,7 @@ Ticker voice_ticker;  // 延迟语音播报专用（原来借用 jxre_ticker，�
 
 OneButton KEY2(0, true);     // 按钮2，触发时低电平
 OneButton KEY1(14, true);    // 按钮1
-OneButton KEY13(13, false);  // 雷达，触发时高电平（与旧版一致；模块平时低、有人时高。v4.8.17 曾误判为低有效，已回退）
+OneButton KEY13(13, false, false);  // 雷达，触发时高电平。第三参=false：**不要内部上拉**（默认 true 会把模块高阻态读成恒定高电平，表现为雷达常绿失效）
 OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 #define KEY12Pin 12          // 接近开关，用于直接读取引脚电平
 #define KEY22Pin 2           // 烧水指示器(红灯)，触发时低电平
@@ -42,7 +42,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.9.3"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.9.4"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -356,6 +356,7 @@ void dzji_up(int stop)  // 舵机抬起复位：0 完成，1 加热失败，2 �
 }
 
 // 所有"开始接水/烧水/只加热"的入口（物理键、语音、网页、云端、定时）统一走这里
+unsigned long boot_ready_at = 0;  // setup 结束（loop 首帧）时刻：雷达忽略窗口从这里算，避免 setup 阻塞 45 秒后窗口早已过期
 unsigned long confirm_start = 0; int confirm_lv = 0, confirm_heat = -1;  // "可能有水"的二次确认窗口（记起始时刻，比较已过时长）
 
 int request_op(int level, int heat, bool confirmed)  // 返回 0=已开始，1=被拒绝（确定有水/无水壶），2=已提示、等待 10 秒内再次确认
@@ -596,6 +597,7 @@ void setup() {
 
   web_setup();   // 启动网页控制服务
   mqtt_setup();  // 巴法云 MQTT（异步连接，不阻塞启动）
+  boot_ready_at = millis();  // 到这里才算出厂启动完成，雷达忽略窗口从这一刻算
 }
 
 void loop() {

@@ -26,7 +26,6 @@ void screenOff() {
 
 void showClock() {  // 时钟阶段：灭着→画；亮着→续命；续命时若已连续亮满上限→强制熄灭
   if (op_busy()) return;  // 操作进行中屏幕归倒计时/烧水画面，时钟不参与（防止迟到的切图回调把时钟画到倒计时上）
-  if (!ntp_is_valid()) return;  // 没有网络时间就不显示
   if (!clock_on_screen) {
     screen_capped = false;
     // 屏幕没亮 → 画时钟
@@ -36,7 +35,7 @@ void showClock() {  // 时钟阶段：灭着→画；亮着→续命；续命时
       u8g2.drawUTF8(24, 14, boiled ? "水已烧好" : "壶中有水");
     }
     u8g2.setFont(u8g2_font_logisoso32_tn);
-    String ts = ntp_time_str();
+    String ts = ntp_is_valid() ? ntp_time_str() : String("--:--");  // 没对时也点亮，别让雷达/短按的反馈消失
     int tw = u8g2.getStrWidth(ts.c_str());
     u8g2.setCursor(max(0, (128 - tw) / 2), 58);
     u8g2.print(ts);
@@ -169,7 +168,7 @@ void attachLongPressStop12() {
 // 人一直在面前活动时电平保持高、不会重复触发，离开再回来才会——这是旧版一直正常的行为，不要改。
 // 相比旧版只多了两点：亮时钟（任何水状态）、记一笔雷达日志；以及开机 10 秒内忽略模块上电脉冲。
 void attachLongPressStart13() {
-  if (millis() < 10000) return;  // 开机 10 秒内：雷达模块上电会输出一段高电平，不算有人（原来每次开机/烧录后都会多记一条）
+  if (millis() - boot_ready_at < 10000UL) return;  // 开机 10 秒内：雷达模块上电会输出一段高电平，不算有人（原来每次开机/烧录后都会多记一条）
   if (op_busy()) return;         // 操作进行中，雷达不干扰（完成提醒响铃中仍可亮屏看时钟）
   last_radar_ms = millis();
   radar_edges++;
