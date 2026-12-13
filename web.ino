@@ -374,7 +374,6 @@ input[type=range]{touch-action:pan-y}
 .fold-sub{margin:10px 0 4px}
 .subttl span,.blk-t .hint{font-weight:400;color:var(--txt3)}
 .live.off{opacity:.45}
-</style>
 .pin-o{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:100;display:flex;align-items:center;justify-content:center;padding:20px}
 .pin-m{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:24px;width:100%;max-width:320px;text-align:center}
 .pin-m h3{font-size:1.05em;margin-bottom:16px;font-weight:600}
@@ -384,7 +383,7 @@ input[type=range]{touch-action:pan-y}
 .pin-e{font-size:.8em;color:var(--red);min-height:1.4em;margin:4px 0 2px;text-align:center}
 .pin-b{display:flex;gap:10px;margin-top:14px}
 .pin-b .btn{flex:1;min-height:44px}
-
+</style>
 </head>
 <body>
 <div class="pin-o" id="gate">
@@ -400,7 +399,7 @@ input[type=range]{touch-action:pan-y}
 <div class="topbar" id="topbar"><div class="tb-in"><div class="dot" id="tbDot"></div><div class="lb" id="tbLb"></div><div class="cd" id="tbCd"></div><button class="sp" id="tbBtn" onclick="spClick()">停止</button></div></div>
 
 <div class="hd">
-<div class="t">Water Add<small class="ver" id="verTxt">v4.9.2</small></div>
+<div class="t">Water Add<small class="ver" id="verTxt">v4.9.5</small></div>
 <div class="hd-r"><div class="live" id="live"><div class="dot"></div><span id="liveTxt">在线</span></div><button class="tb" onclick="toggleTheme()" id="tBtn" aria-label="切换日间/夜间"><svg id="icoSun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg id="icoMoon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button></div>
 </div>
 
