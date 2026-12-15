@@ -750,7 +750,7 @@ function loadLogs(){
 
 /* ---------- 配置 ---------- */
 function fillCfg(j){
-  D.up=j.up;D.max=j.maxwater;D.down=j.down;D.downmax=j.downmax;
+  D.max=j.maxwater;D.down=j.down;D.downmax=j.downmax;
   $('calA').value=j.down;$('calB').value=j.downmax;$('calT').value=j.maxwater;
   $('k1').value=j.low;$('k2').value=j.high;$('k3').value=j.default;
   $('psA').textContent='放水 '+j.down+'°';$('psB').textContent='深压 '+j.downmax+'°';
@@ -1188,8 +1188,7 @@ void handleResetDefault()  // /resetdefault?token=：所有设定恢复出厂默
 void handleCfg()  // /cfg?token=：返回当前生效参数（前端填充按钮/输入框）
 {
   if (!web_auth()) return;
-  String s = "{\"up\":" + String(up) +
-             ",\"down\":" + String(down) +
+  String s = "{\"down\":" + String(down) +
              ",\"downmax\":" + String(down_max) +
              ",\"maxwater\":" + String(uvww_max) +
              ",\"low\":" + String(uvww_didh) +
