@@ -42,7 +42,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.9.15"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.9.16"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -185,7 +185,8 @@ int dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=接水+加热�
   if (digitalRead(KEY12Pin) == LOW) {          // 检测水壶
     if (jxre != 2) boiled = false;             // 新加的是冷水
     uvww_s = (uvww * uvww_max + 5) / 10;       // 根据档位换算秒数（四舍五入）
-    water_start_ms = millis();                 // 放水计时起点 = 阀门开始动作（深压段也在出水，算进实际放水时长）
+    heat_start_ms = 0;                         // 新操作先清零烧水起点：由本次"加热灯亮"重新记录，避免沿用上一次起点误判加热异常
+    water_start_ms = (jxre == 2) ? 0 : millis();  // 放水计时起点 = 阀门开始动作（深压段也在出水）；只加热没有放水，不记
     if (jxre >= 1) {
       dzji_heat_only = (jxre == 2);             // 只加热：压到加热灯亮后直接抬起
       cnt_level = uvww;                         // 记录档位（倒计时表头显示用）
@@ -404,9 +405,9 @@ int request_op(int level, int heat, bool confirmed)  // 返回 0=已开始，1=�
 
 void jiui2()  // 烧水监控：从加热灯亮起算总时长（含放水段），灯灭=烧开
 {
-  if (heat_start_ms == 0) heat_start_ms = millis();  // 防护：异常路径下也要有起点，避免 elapsed 变成开机总时长
+  if (heat_start_ms == 0) heat_start_ms = millis();  // 灯已亮但本次没记到起点（如只接水时灯本来就亮）：从现在算，绝不用上一次的起点
   uint32_t elapsed = (millis() - heat_start_ms) / 1000UL;
-  uint16_t wsec = cur_water_sec ? cur_water_sec : (uint16_t)uvww_s;
+  uint16_t wsec = est_water_sec();
   uint16_t est = log_boil_estimate(wsec, (uint8_t)dzji_retry);
 
   // 烧水倒计时：第一行中文提示 + 下方大数字（logisoso32，居中不出界）
@@ -646,11 +647,13 @@ void loop() {
           log_event("定时烧水跳过：壶中可能有水");
           OLED(7, 3000);
         } else {
-          cur_op_note = "（定时烧水）";
           int rq = request_op(default_level, 1, false);  // 用「默认档位」，不再固定 8 档
-          if (rq == 0 && schedule_once) {  // 仅一次：真正执行成功后才关闭（被拒绝时保留，明天还能试）
-            schedule_hour = -1;
-            eep_save(3, 255);
+          if (rq == 0) {
+            cur_op_note = "（定时烧水）";  // 真正开始后才挂备注：被拒绝时不会残留到下一次手动操作的日志里
+            if (schedule_once) {  // 仅一次：执行成功后才关闭（被拒绝时保留，明天还能试）
+              schedule_hour = -1;
+              eep_save(3, 255);
+            }
           }
         }
       }

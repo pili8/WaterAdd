@@ -184,6 +184,14 @@ static uint16_t median_small(uint16_t *a, uint8_t n) {
   return a[n / 2];
 }
 
+// ===== 估算用的"本次水量（秒）"：屏幕倒计时与网页 /state 共用这一个口径 =====
+// 优先本次实际放水；只加热没有放水（cur_water_sec=0）→ 用上一次实际放水量，再退回档位换算值
+uint16_t est_water_sec() {
+  if (cur_water_sec) return cur_water_sec;
+  if (boil_last_w) return boil_last_w;
+  return (uint16_t)uvww_s;
+}
+
 // ===== 预估烧水总时长（灯亮 → 灯灭，含放水段）=====
 // method = 点火方式（0/1/2）；返回 0 表示还没有可用数据
 uint16_t log_boil_estimate(uint16_t water_sec, uint8_t method) {
@@ -223,7 +231,7 @@ uint16_t log_boil_estimate(uint16_t water_sec, uint8_t method) {
 
 // ===== 清除全部学习样本（清日志时调用）=====
 void log_boil_clear() {
-  if (fs_ready) LittleFS.remove(BOIL_FILE);
+  if (fs_ready) { LittleFS.remove(BOIL_FILE); LittleFS.remove("/boil.dat"); }  // 顺带清掉 v4.9.13 以前的旧系数文件
   boil_count = 0;
   boil_avg_ratio = 0;
   boil_last_w = 0;
@@ -280,8 +288,8 @@ void truncate_keep_half(const char *path, size_t keep) {
     f3.close();
   }
   f2.close();
-  LittleFS.remove(path);
-  LittleFS.rename("/log.tmp", path);
+  // 直接改名覆盖：littlefs 的 rename 会在一次提交里替换同名文件，失败时原文件还在，不会丢日志
+  if (!LittleFS.rename("/log.tmp", path)) LittleFS.remove("/log.tmp");
 }
 
 // ===== 雷达记录（独立模块）：每次有人经过追加一行 "[MM-DD 周X] HH:MM" 到 /radar.txt =====

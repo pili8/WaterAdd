@@ -399,7 +399,7 @@ input[type=range]{touch-action:pan-y}
 <div class="topbar" id="topbar"><div class="tb-in"><div class="dot" id="tbDot"></div><div class="lb" id="tbLb"></div><div class="cd" id="tbCd"></div><button class="sp" id="tbBtn" onclick="spClick()">停止</button></div></div>
 
 <div class="hd">
-<div class="t">Water Add<small class="ver" id="verTxt">v4.9.5</small></div>
+<div class="t">Water Add<small class="ver" id="verTxt"></small></div>
 <div class="hd-r"><div class="live" id="live"><div class="dot"></div><span id="liveTxt">在线</span></div><button class="tb" onclick="toggleTheme()" id="tBtn" aria-label="切换日间/夜间"><svg id="icoSun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg><svg id="icoMoon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button></div>
 </div>
 
@@ -786,7 +786,7 @@ function loadCfg(){api('/cfg').then(function(r){return r.json()}).then(function(
 /* ---------- 轮询 ---------- */
 function tick(){
   api('/state').then(function(r){if(r.status===401||r.status===403){needAuth();throw 0}if(!r.ok)throw 0;return r.json()}).then(function(j){
-    failCnt=0;liveUp(true);D=j;if(j.ver){$('verTxt').textContent='v'+j.ver}renderState();
+    failCnt=0;liveUp(true);for(var k in j)D[k]=j[k];if(j.ver){$('verTxt').textContent='v'+j.ver}renderState();
   }).catch(function(){if(++failCnt>=3)liveUp(false)});
   api('/screen').then(function(r){return r.arrayBuffer()}).then(function(ab){drawOLED(new Uint8Array(ab))}).catch(function(){});
 }
@@ -909,7 +909,7 @@ void handleState()  // /state?token=：状态回显，网页每 500ms 轮询（�
   } else if (jiui_ticker.active()) {
     phase = "boil";
     uint32_t el = (millis() - heat_start_ms) / 1000UL;
-    uint16_t est = log_boil_estimate(cur_water_sec ? cur_water_sec : (uint16_t)uvww_s, (uint8_t)dzji_retry);
+    uint16_t est = log_boil_estimate(est_water_sec(), (uint8_t)dzji_retry);
     if (est > 0 && el < est) remain = (int)(est - el); else { remain = (int)el; over = (est > 0); }
   }
   char buf[400];

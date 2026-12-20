@@ -40,10 +40,14 @@ void ntp_loop() {
 void ntp_request() {
   if (WiFi.status() != WL_CONNECTED) return;
 
-  static IPAddress timeServer; static bool ntp_resolved = false;
-  if (!ntp_resolved) {
-    if (!WiFi.hostByName(ntp_server, timeServer, 3000)) return;  // 3 秒超时：外网断时不至于每分钟卡 10 秒
-    ntp_resolved = (timeServer[0] != 0);
+  static IPAddress timeServer; static bool ntp_resolved = false; static unsigned long resolve_at = 0;
+  // 首次解析；之后每小时刷新一次（服务器换 IP 也能跟上）。3 秒超时：外网断时不至于每分钟卡 10 秒
+  if (!ntp_resolved || millis() - resolve_at > 3600000UL) {
+    IPAddress ip;
+    if (WiFi.hostByName(ntp_server, ip, 3000)) {
+      if (ip[0] != 0) { timeServer = ip; ntp_resolved = true; }
+      resolve_at = millis();
+    } else if (!ntp_resolved) return;  // 从没解析成功过：这次先不发；已有缓存则继续用旧地址
   }
   if (!ntp_resolved) return;
 
