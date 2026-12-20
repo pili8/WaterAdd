@@ -30,7 +30,7 @@ Ticker voice_ticker;  // 延迟语音播报专用（原来借用 jxre_ticker，�
 
 OneButton KEY2(0, true);     // 按钮2，触发时低电平
 OneButton KEY1(14, true);    // 按钮1
-OneButton KEY13(13, false);  // 雷达，触发时高电平（与用户老固件 esp_Net-6.1 完全一致：高有效 + 内部上拉）
+OneButton KEY13(13, false);  // 雷达 LD1030（10.525GHz X 波段）：有人移动时 O 输出 3.3V 高电平；高有效 + 内部上拉，与老固件 esp_Net-6.1 写法一致
 OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 #define KEY12Pin 12          // 接近开关，用于直接读取引脚电平
 #define KEY22Pin 2           // 烧水指示器(红灯)，触发时低电平
@@ -42,7 +42,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.9.13"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.9.15"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -88,6 +88,10 @@ unsigned long servo_down_since = 0;  // 舵机离开 0° 的时刻（loop 第二
 bool ota_ready = false;  // OTA 服务是否已启动（开机 45 秒内没连上 WiFi 时，在 loop 里连上后补启动）
 bool clock_on_screen = false;  // 时钟正在显示（声明在这里：WaterAdd.ino 在拼接顺序最前，KEY.ino 也要用）
 bool boiled = false;     // 壶里的水是否烧开过（时钟提示"水已烧好"/"壶中有水"）
+// 烧水学习（v4.9.14）：记两个原始时刻，不再用"放水结束"当烧水起点
+unsigned long heat_start_ms = 0;   // 本次加热灯亮时刻（烧水计时起点，含放水段）
+unsigned long water_start_ms = 0;  // 本次阀门开始动作时刻（放水计时起点）
+uint16_t cur_water_sec = 0;        // 本次实际放水秒数（供学习，不用档位换算值）
 
 int uvww_max = 36;    // 水位最大值（10档=100%的总放水秒数，EEPROM 地址10，默认36）
 int uvww_didh = 4;                                // 水位低档 ，百分比，最大10档
@@ -100,6 +104,7 @@ int uvww_s = (uvww_didh * uvww_max + 5) / 10;  // 将水位档位映射到实际
 // 加热检测成功后的统一入口：设标志 → 播报 → 分流（只加热抬起 / 接水+加热继续）
 void dzji_heat_success() {
   if (dzji_stopped) return;  // 用户已停止：忽略迟到的加热检测回调
+  heat_start_ms = millis();  // 烧水计时起点 = 加热灯亮：放水期间机器已经在加热，不能从放水结束才算
   dzji_heating_ok = true;
   TX_yuyb(2);
   if (dzji_heat_only) {
@@ -180,6 +185,7 @@ int dzji_down(int uvww, int jxre)  // 舵机工作：0=放水，1=接水+加热�
   if (digitalRead(KEY12Pin) == LOW) {          // 检测水壶
     if (jxre != 2) boiled = false;             // 新加的是冷水
     uvww_s = (uvww * uvww_max + 5) / 10;       // 根据档位换算秒数（四舍五入）
+    water_start_ms = millis();                 // 放水计时起点 = 阀门开始动作（深压段也在出水，算进实际放水时长）
     if (jxre >= 1) {
       dzji_heat_only = (jxre == 2);             // 只加热：压到加热灯亮后直接抬起
       cnt_level = uvww;                         // 记录档位（倒计时表头显示用）
@@ -298,6 +304,14 @@ void dzji_up(int stop)  // 舵机抬起复位：0 完成，1 加热失败，2 �
   bool in_countdown = jiui_ticker.active() && safety_ticker.active() && cnt_total > 0;  // 放水倒计时中
   bool in_boil = jiui_ticker.active() && !safety_ticker.active() && stop != 3;          // 烧水监控中（放水已完成）；兜底超时(3)时 safety 已触发，需按实际放水算
   int dispensed = (in_countdown || stop == 3) ? (cnt_total - jishi) : (in_boil ? cnt_total : 0);  // 本次实际放水秒数
+  // 本次阀门实际开启总时长（供烧水学习）：不用档位换算值；只加热/无操作不算
+  if (cur_op.length() > 0 && water_start_ms != 0) {
+    unsigned long wd = (millis() - water_start_ms) / 1000UL;
+    cur_water_sec = (uint16_t)(wd > (unsigned long)servo_cap_s() ? servo_cap_s() : wd);
+    if (cur_water_sec < 1) cur_water_sec = 1;
+  } else {
+    cur_water_sec = 0;
+  }
 
   dzji_stopped = true;     // 阻止迟到的甩检测回调（fire-and-forget 保护）
   servo_write(up);      // 舵机立即回 0°（放最前面，日志写入不能阻塞舵机动作）
@@ -388,22 +402,24 @@ int request_op(int level, int heat, bool confirmed)  // 返回 0=已开始，1=�
   return dzji_down(level, heat) == 0 ? 0 : 1;
 }
 
-void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基于历史平均）
+void jiui2()  // 烧水监控：从加热灯亮起算总时长（含放水段），灯灭=烧开
 {
-  jishi++;
+  if (heat_start_ms == 0) heat_start_ms = millis();  // 防护：异常路径下也要有起点，避免 elapsed 变成开机总时长
+  uint32_t elapsed = (millis() - heat_start_ms) / 1000UL;
+  uint16_t wsec = cur_water_sec ? cur_water_sec : (uint16_t)uvww_s;
+  uint16_t est = log_boil_estimate(wsec, (uint8_t)dzji_retry);
 
   // 烧水倒计时：第一行中文提示 + 下方大数字（logisoso32，居中不出界）
-  uint16_t avg = log_boil_estimate(uvww_s);
   int display_sec;
   const char *label;
-  if (avg > 0 && jishi < avg) {
-    display_sec = avg - jishi;
+  if (est > 0 && elapsed < est) {
+    display_sec = (int)(est - elapsed);
     label = "烧水中";
-  } else if (avg > 0 && jishi >= avg) {
-    display_sec = jishi;
+  } else if (est > 0) {
+    display_sec = (int)elapsed;
     label = "已超时";
   } else {
-    display_sec = jishi;
+    display_sec = (int)elapsed;
     label = "烧水中";
   }
   clock_on_screen = false;  // 烧水监控画面取代了时钟
@@ -421,9 +437,9 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
     // 检测到高电平，完成烧水
     yzuv = 2;  // 水烧好了：确定有水
     boiled = true;
-    if (cur_op != "只加热") log_boil_complete(jishi, uvww_s);  // 只加热没有放水，不参与系数学习
-    log_complete("烧水完成，烧水" + String(jishi) + "秒（系数" + String(log_boil_avg() / 10.0, 1) + "）");
-    jishi = 0;
+    uint16_t boil_sec = (uint16_t)(elapsed > 3600UL ? 3600UL : elapsed);
+    if (cur_op != "只加热") log_boil_complete(cur_water_sec, boil_sec, (uint8_t)cnt_level, (uint8_t)dzji_retry);  // 只加热没有放水，不参与学习
+    log_complete("烧水完成，烧水" + String(boil_sec) + "秒（系数" + String(log_boil_avg() / 10.0, 1) + "）");
     jiui_ticker.detach();                 // 停止计时器
     tixk(10 * 60, 600, 2 * 1000, 3 + 1, false);  // 长提醒，10分钟后提醒3次
     OLED(3, 3500);                        // 显示烧水完成的图示
@@ -432,10 +448,9 @@ void jiui2()  // 计时，监测加热是否完成；显示烧水倒计时（基
     });
     return;  // 立即结束函数
   }
-  if (jishi > 600) {
-    // 时间超过600秒,10分钟，持续加热，触发报警
-    log_complete("加热异常，持续" + String(jishi) + "秒");
-    jishi = 0;
+  if (elapsed > 900) {
+    // 从灯亮起超过 15 分钟仍在加热：正常满壶（放水 36 秒 + 烧水约 600 秒）留足余量，超了就是异常
+    log_complete("加热异常，持续" + String(elapsed) + "秒");
     jiui_ticker.detach();  // 停止计时器
     u8g2.clearBuffer();
     u8g2.setFont(u8g2_font_wqy16_t_gb2312a);

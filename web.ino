@@ -524,7 +524,8 @@ input[type=range]{touch-action:pan-y}
 </div>
 <div class="notes">
 <div class="ni">手动按压超过 <b id="capS">46</b> 秒自动抬起 = 总接水秒数 + 10</div>
-<div class="ni">烧水比 <b id="ratioTxt">20.0</b> = 烧水时间 ÷ 接水时间，自动学习</div>
+<div class="ni">烧水比 <b id="ratioTxt">--</b>（<span id="ratioSrc">学习中</span>）= 烧水时间 ÷ 放水时间</div>
+<div class="ni" id="boilLast">最近一次：--</div>
 </div>
 
 
@@ -533,7 +534,7 @@ input[type=range]{touch-action:pan-y}
 </div>
 </div>
 </div><div class="cf-o" id="cfReset" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>⚠️ 恢复出厂设置</h3><p>舵机角度、按键档位、定时烧水、<br>夜间静音、屏幕样式全部恢复默认<br><br>使用日志和烧水统计不受影响</p><div class="cf-b"><button class="btn" onclick="cfReset.style.display='none'">取消</button><button class="btn bd2" onclick="cfReset.style.display='none';resetAll()">确认恢复</button></div></div></div>
-<div class="cf-o" id="cfClear" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>⚠️ 清除所有记录</h3><p>烧水统计和使用日志将被清空<br>烧水预估将重置为默认值 5 分钟</p><div class="cf-b"><button class="btn" onclick="cfClear.style.display='none'">取消</button><button class="btn bd2" onclick="cfClear.style.display='none';doClear()">确认清除</button></div></div></div>
+<div class="cf-o" id="cfClear" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>⚠️ 清除所有记录</h3><p>烧水样本和使用日志将被清空<br>烧水预估重新学习（先显示 --）</p><div class="cf-b"><button class="btn" onclick="cfClear.style.display='none'">取消</button><button class="btn bd2" onclick="cfClear.style.display='none';doClear()">确认清除</button></div></div></div>
 <div class="cf-o" id="cfYz" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>🫖 清除壶中水状态</h3><p>仅在水壶传感器失效、且你确认水已倒掉或拿出时使用<br>这会绕过"壶中有水"的防溢出拦截</p><div class="cf-b"><button class="btn" onclick="cfYz.style.display='none'">取消</button><button class="btn bd2" onclick="cfYz.style.display='none';clearYz()">确认清除</button></div></div></div>
 <div class="cf-o" id="cfRadar" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>📡 清除雷达记录</h3><p>所有经过时间将被清空<br>不影响使用日志和烧水统计</p><div class="cf-b"><button class="btn" onclick="cfRadar.style.display='none'">取消</button><button class="btn bd2" onclick="cfRadar.style.display='none';doClearRadar()">确认清除</button></div></div></div>
 <div class="cf-o" id="cfWater" onclick="if(event.target===this)this.style.display='none'"><div class="cf-m"><h3>💧 壶中可能有水</h3><p>上次放水中途停止，水壶里可能已经有水<br>继续放水可能溢出</p><div class="cf-b"><button class="btn" onclick="cfWater.style.display='none'">取消</button><button class="btn bd2" onclick="cfWater.style.display='none';cmdConfirm()">继续</button></div></div></div>
@@ -592,8 +593,20 @@ function renderState(){
   var lvNow=(j.phase&&j.lv)?j.lv:+$('lvl').value;$('lvlN').textContent=lvNow;$('lvlS').textContent='≈ '+Math.round(lvNow*(D.max||36)/10)+' 秒';
   $('lvlSum').textContent=lvNow+' 档 · ≈ '+Math.round(lvNow*(D.max||36)/10)+' 秒';
   $('capS').textContent=(D.max||36)+10;
-  renderNote();renderTopbar();
+  renderNote();renderTopbar();renderBoil();
 }
+function boilSrcName(s){return s===3?'同水量实测':(s===2?'拟合':'平均')}
+function renderBoil(){
+  var n=+D.bn||0;
+  if($('ratioTxt'))$('ratioTxt').textContent=(+D.bavg>0?(D.bavg/10).toFixed(1):'--');
+  if($('ratioSrc'))$('ratioSrc').textContent=n?(boilSrcName(+D.bsrc)+' · 共 '+n+' 条'):'学习中';
+  if($('calSum'))$('calSum').textContent='接水 '+$('calA').value+'° · 深压 '+$('calB').value+'° · 烧水比 '+($('ratioTxt')?$('ratioTxt').textContent:'--');
+}
+function loadBoil(){api('/boil').then(function(r){return r.json()}).then(function(j){
+  var l=j.last||{},mn=['渐进','甩1','甩2'];
+  if(l.w>0)$('boilLast').textContent='最近一次：'+l.lv+'档 · 放水'+l.w+'秒 · 烧水'+l.t+'秒 · '+(mn[l.m]||'渐进');
+  else $('boilLast').textContent='最近一次：--';
+}).catch(function(){})}
 function fmtUp(s){var h=Math.floor(s/3600),m=Math.floor(s%3600/60);return h>0?h+' 时 '+m+' 分':(m>0?m+' 分':s+' 秒')}
 function renderNote(){
   var n=$('note'),ico=$('noteIco'),txt=$('noteTxt'),t='',c='';
@@ -642,7 +655,7 @@ function saveMaxWater(){api('/setmaxwater?s='+$('calT').value).then(function(){t
 function clearYz(){api('/clearyzuv').then(function(r){return r.text()}).then(function(t){toast(t);tick()}).catch(function(){toast('清除失败')})}
 function resetAll(){api('/resetdefault').then(function(r){return r.text()}).then(function(t){toast(t||'已恢复出厂设置');loadCfg();tick()}).catch(function(){toast('恢复失败')})}
 function setPmode(m){api('/setmode?m='+m).then(function(r){return r.text()}).then(function(t){toast(t);loadCfg()}).catch(function(){toast('保存失败');loadCfg()})}
-function doClear(){api('/clearlog').then(function(){toast('记录已清除');loadLogs()})}
+function doClear(){api('/clearlog').then(function(r){return r.text()}).then(function(t){toast(t||'记录已清除');loadLogs();loadCfg();loadBoil()})}
 function doClearRadar(){api('/clearradar').then(function(){toast('雷达记录已清除');loadLogs()})}
 function cycleAct(e){if(e)e.stopPropagation();actIdx=(actIdx+1)%ACT_SET.length;ACT_RGB=ACT_SET[actIdx].c;
   document.documentElement.style.setProperty('--act',ACT_SET[actIdx].h);try{localStorage.wa_ai=actIdx}catch(x){};activityRender()}
@@ -754,7 +767,7 @@ function fillCfg(j){
   $('calA').value=j.down;$('calB').value=j.downmax;$('calT').value=j.maxwater;
   $('k1').value=j.low;$('k2').value=j.high;$('k3').value=j.default;
   $('psA').textContent='放水 '+j.down+'°';$('psB').textContent='深压 '+j.downmax+'°';
-  $('calSum').textContent='接水 '+j.down+'° · 深压 '+j.downmax+'° · 烧水比 '+(j.ratio||'--');
+  $('calSum').textContent='接水 '+j.down+'° · 深压 '+j.downmax+'° · 烧水比 '+($('ratioTxt')?$('ratioTxt').textContent:'--');
   updSetSum();
   document.querySelectorAll('.seg .sg').forEach(function(b){b.classList.remove('act')});
   var segs=document.querySelectorAll('.seg');
@@ -797,9 +810,8 @@ function startApp(){
   bindKey('wk1',1);bindKey('wk2',2);
   $('dbg').addEventListener('change',function(){webSet(+this.value)});
   $('lvl').addEventListener('input',function(){paint(this);$('lvlN').textContent=this.value;$('lvlS').textContent='≈ '+Math.round(this.value*(D.max||36)/10)+' 秒';$('lvlSum').textContent=this.value+' 档 · ≈ '+Math.round(this.value*(D.max||36)/10)+' 秒'});
-  tick();loadCfg();loadLogs();
-  setInterval(function(){tick();if(++logTick%40===0&&!D.phase)loadLogs()},500);
-  setInterval(function(){$('calSum').textContent='接水 '+$('calA').value+'° · 深压 '+$('calB').value+'° · 烧水比 '+($('ratioTxt')?$('ratioTxt').textContent:'--')},2000);
+  tick();loadCfg();loadLogs();loadBoil();
+  setInterval(function(){tick();if(++logTick%40===0&&!D.phase){loadLogs();loadBoil()}},500);
 }
 $('xm').addEventListener('click',function(e){var el=e.target;while(el&&el!==this&&!(el.getAttribute&&el.getAttribute('data-d')))el=el.parentElement;
   var d=el&&el.getAttribute&&el.getAttribute('data-d');if(d){SELX=d;activityRender()}});
@@ -886,6 +898,8 @@ void handleState()  // /state?token=：状态回显，网页每 500ms 轮询（�
   if (!web_auth()) return;
   int heat = (digitalRead(KEY22Pin) == LOW) ? 1 : 0;    // 加热红灯亮（低电平有效）
   int kettle = (digitalRead(KEY12Pin) == LOW) ? 1 : 0;  // 水壶在位（低电平有效）
+  // 刷新"当前依据"（页面显示用）：空闲时也按默认档位算一次，说明下次会用哪一层
+  log_boil_estimate((uint16_t)uvww_s, (uint8_t)dzji_retry);
   // 运行阶段（供网页吸顶条）：press=按压/甩，water=放水倒计时，boil=烧水监控（jiui2）；空闲为空串
   const char *phase = ""; int remain = -1, over = 0;
   if (jxre_ticker.active() || drop_ticker.active()) {
@@ -893,15 +907,19 @@ void handleState()  // /state?token=：状态回显，网页每 500ms 轮询（�
   } else if (jiui_ticker.active() && safety_ticker.active()) {
     phase = "water"; remain = jishi;
   } else if (jiui_ticker.active()) {
-    phase = "boil"; uint16_t avg = log_boil_estimate(uvww_s);
-    if (avg > 0 && jishi < avg) remain = avg - jishi; else { remain = jishi; over = (avg > 0); }
+    phase = "boil";
+    uint32_t el = (millis() - heat_start_ms) / 1000UL;
+    uint16_t est = log_boil_estimate(cur_water_sec ? cur_water_sec : (uint16_t)uvww_s, (uint8_t)dzji_retry);
+    if (est > 0 && el < est) remain = (int)(est - el); else { remain = (int)el; over = (est > 0); }
   }
-  char buf[328];
+  char buf[400];
   snprintf(buf, sizeof(buf),
            "{\"heat\":%d,\"kettle\":%d,\"yzuv\":%d,\"servo\":%d,\"voice_muted\":%d,\"beep_muted\":%d,"
-           "\"phase\":\"%s\",\"op\":\"%s\",\"lv\":%d,\"remain\":%d,\"over\":%d,\"fault\":%d,\"fseq\":%d,\"heap\":%d,\"boiled\":%d,\"rd\":%d,\"re\":%d,\"up\":%lu,\"ver\":\"%s\"}",
+           "\"phase\":\"%s\",\"op\":\"%s\",\"lv\":%d,\"remain\":%d,\"over\":%d,\"fault\":%d,\"fseq\":%d,\"heap\":%d,\"boiled\":%d,\"rd\":%d,\"re\":%d,"
+           "\"bn\":%u,\"bavg\":%u,\"bsrc\":%u,\"up\":%lu,\"ver\":\"%s\"}",
            heat, kettle, yzuv, servo_now, voice_muted ? 1 : 0, beep_muted ? 1 : 0,
-           phase, cur_op.c_str(), cur_op_level, remain, over, fault, fault_seq, (int)ESP.getFreeHeap(), boiled ? 1 : 0, radar_raw, radar_edges, (unsigned long)(millis() / 1000UL), FW_VERSION);
+           phase, cur_op.c_str(), cur_op_level, remain, over, fault, fault_seq, (int)ESP.getFreeHeap(), boiled ? 1 : 0, radar_raw, radar_edges,
+           (unsigned int)boil_count, (unsigned int)boil_avg_ratio, (unsigned int)boil_est_src_code, (unsigned long)(millis() / 1000UL), FW_VERSION);
   web_server.send(200, "application/json", buf);
 }
 
@@ -977,10 +995,19 @@ void handleClearRadar()  // /clearradar?token=：只清雷达记录，不动使�
   web_server.send(200, "text/plain", "雷达记录已清除");
 }
 
-void handleBoil()  // /boil?token=：烧水统计
+void handleBoil()  // /boil?token=：烧水学习统计（原始样本 + 最近一次 + 当前依据）
 {
   if (!web_auth()) return;
-  String s = "{\"avg\":" + String(log_boil_avg()) + ",\"count\":" + String(log_boil_count()) + "}";
+  uint16_t est = 0;
+  if (boil_last_w > 0) est = log_boil_estimate(boil_last_w, boil_last_m);
+  String s = "{\"avg\":" + String(boil_avg_ratio) +
+             ",\"count\":" + String(boil_count) +
+             ",\"src\":" + String(boil_est_src_code) +
+             ",\"last\":{\"lv\":" + String(boil_last_lv) +
+             ",\"w\":" + String(boil_last_w) +
+             ",\"t\":" + String(boil_last_t) +
+             ",\"m\":" + String(boil_last_m) +
+             ",\"est\":" + String(est) + "}}";
   web_server.send(200, "application/json", s);
 }
 
@@ -1089,16 +1116,12 @@ void handleSetMaxWater()  // /setmaxwater?s=36&token=：保存总放水时间到
   web_server.send(200, "text/plain", "总放水时间已保存: " + String(s) + "秒（10档100%）");
 }
 
-void handleClearLog()  // /clearlog?token=：清除所有记录，重置系数为默认值
+void handleClearLog()  // /clearlog?token=：清除所有记录，烧水学习重新开始
 {
   if (!web_auth()) return;
-  if (fs_ready) {
-    LittleFS.remove("/log.txt");
-    LittleFS.remove("/boil.dat");
-  }
-  boil_count = 0;
-  boil_avg_ratio = 200;  // 默认系数 20.0
-  web_server.send(200, "text/plain", "所有记录已清除，预估重置为默认值");
+  if (fs_ready) LittleFS.remove("/log.txt");
+  log_boil_clear();  // 删除 /boil2.dat 并清空内存样本
+  web_server.send(200, "text/plain", "所有记录已清除，烧水预估重新学习");
 }
 
 void handleMute()  // /mute?dev=voice|beep&on=0|1：分别控制语音/蜂鸣器
@@ -1199,6 +1222,7 @@ void handleCfg()  // /cfg?token=：返回当前生效参数（前端填充按钮
              ",\"sched\":" + String(schedule_hour < 0 ? -1 : (schedule_hour * 60 + schedule_min)) +
              ",\"once\":" + String(schedule_once ? 1 : 0) +
              ",\"night\":" + String(night_mode ? 1 : 0) +
+             ",\"bn\":" + String(boil_count) +
              ",\"ratio\":" + String(boil_avg_ratio / 10.0, 1) + "}";
   web_server.send(200, "application/json", s);
 }

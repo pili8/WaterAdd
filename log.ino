@@ -1,23 +1,49 @@
 // =====================================================================
-//  使用日志 + 烧水系数（v4.5.1，LittleFS 持久化）
+//  使用日志 + 烧水学习（v4.9.14）
 //
-//  存两个文件：
-//    /boil.dat  — 最近 100 次烧水系数（uint16_t × 100 = 200 字节）
+//  存三个文件：
+//    /boil2.dat — 原始烧水样本（每条 6 字节 × 最多 200 条）
 //    /log.txt   — 使用记录（纯文本，网页展示用）
+//    /radar.txt — 雷达记录
 //
-//  烧水系数 = 烧水秒数 / 放水秒数
-//  不同档位放水量不同 → 烧水时间不同 → 用系数统一换算
-//  例：4档放水14秒烧水280秒 → 系数=20；8档放水29秒 → 预估580秒
+//  每条样本 = {放水秒, 烧水秒, 档位, 点火方式}
+//    放水秒：阀门实际开启时长（dzji_down 开始动作 → dzji_up 抬起），不用档位换算值
+//    烧水秒：加热灯亮 → 灯灭（含放水段：先压到加热键、灯亮后机器一直在加热）
+//    点火方式：0=渐进，1=甩1，2=甩2（深压行程不同，固定开销不同）
+//
+//  估算分层（从细到粗，自动选最细可用的）：
+//    1) 同水量实测中位数：最近 9 条里水量接近（±15%）的 ≥3 条
+//    2) 两参数拟合：t = a + b·w（a=固定开销，含深压段额外出水；b=每秒水量的烧水时间）
+//       样本 ≥20 条、水量跨度 ≥15 秒、a≥0、b>0 才启用；同点火方式优先，否则全体
+//    3) 全局平均比：t = 平均比 × w
+//  旧 /boil.dat（只存比值）不再读取，也不删除。
 // =====================================================================
 #include <LittleFS.h>
 
-#define BOIL_MAX 100
+// 提前定义：Arduino 自动生成的函数原型会插在文件前部，BoilFit 必须先可见
+struct BoilFit { bool ok; float a; float b; };
+static bool boil_fit_group(int8_t m, BoilFit *out);
+
+#define BOIL_MAX 200
+#define BOIL_FILE "/boil2.dat"
+#define BOIL_MAGIC 0x324C4F42UL  // "BOL2"（小端）
 #define LOG_MAX_LINES 500
 
-// 烧水系数（×10 存整数，如 200 = 烧水时间是放水时间的 20 倍）
-uint16_t boil_ratio[BOIL_MAX];
-uint8_t boil_count = 0;
-uint16_t boil_avg_ratio = 0;
+struct BoilRec {
+  uint16_t w;   // 实际放水秒数
+  uint16_t t;   // 实际烧水秒数（灯亮 → 灯灭）
+  uint8_t lv;   // 档位（仅显示/排查用，计算按 w）
+  uint8_t m;    // 点火方式：0=渐进，1=甩1，2=甩2
+};
+
+BoilRec boil_rec[BOIL_MAX];
+uint16_t boil_count = 0;
+uint16_t boil_avg_ratio = 0;                     // 全局平均比 ×10（网页旧字段兼容）
+uint16_t boil_last_w = 0, boil_last_t = 0;       // 最近一次样本（网页显示）
+uint8_t boil_last_lv = 0, boil_last_m = 0;
+uint8_t boil_est_src_code = 0;                   // 最近一次估算依据：0=无 1=平均 2=拟合 3=同水量实测
+
+BoilFit boil_fit[4];                             // 0=全体，1=渐进，2=甩1，3=甩2
 
 bool fs_ready = false;
 
@@ -29,58 +55,191 @@ void log_init() {
   }
   if (!fs_ready) return;
 
-  File f = LittleFS.open("/boil.dat", "r");
+  File f = LittleFS.open(BOIL_FILE, "r");
   if (f) {
-    boil_count = min((int)(f.size() / 2), BOIL_MAX);
-    f.read((uint8_t *)boil_ratio, boil_count * 2);
+    uint32_t magic = 0;
+    if (f.size() >= 4 && f.read((uint8_t *)&magic, 4) == 4 && magic == BOIL_MAGIC) {
+      uint16_t n = (f.size() - 4) / sizeof(BoilRec);
+      boil_count = (n > BOIL_MAX) ? BOIL_MAX : n;
+      f.read((uint8_t *)boil_rec, boil_count * sizeof(BoilRec));
+    }
     f.close();
   }
   log_update_avg();
+  log_update_fit();
+  if (boil_count > 0) {  // 重启后「最近一次」仍可显示
+    boil_last_w = boil_rec[boil_count - 1].w;
+    boil_last_t = boil_rec[boil_count - 1].t;
+    boil_last_lv = boil_rec[boil_count - 1].lv;
+    boil_last_m = boil_rec[boil_count - 1].m;
+  }
 }
 
-// ===== 烧水系数 =====
+// ===== 全局平均比（Σt / Σw，按水量加权，避免小样本噪声）=====
 void log_update_avg() {
   if (boil_count == 0) { boil_avg_ratio = 0; return; }
-  uint32_t sum = 0;
-  for (uint8_t i = 0; i < boil_count; i++) sum += boil_ratio[i];
-  boil_avg_ratio = sum / boil_count;
+  uint32_t sw = 0, st = 0;
+  for (uint16_t i = 0; i < boil_count; i++) {
+    sw += boil_rec[i].w;
+    st += boil_rec[i].t;
+  }
+  if (sw == 0) { boil_avg_ratio = 0; return; }
+  uint32_t r = (st * 10UL + sw / 2) / sw;
+  if (r < 1) r = 1;
+  if (r > 5000) r = 5000;
+  boil_avg_ratio = (uint16_t)r;
 }
 
-void log_boil_complete(uint16_t boil_sec, uint16_t dispense_sec) {
-  if (boil_sec < 10 || boil_sec > 1200) return;   // 排除异常值
-  if (dispense_sec < 1) dispense_sec = 1;          // 只加热模式：放水=1 避免除零
+// ===== 两参数最小二乘：t = a + b·w =====
+// 保护：样本不足、水量跨度太小、a<0、b<=0 一律视为不可用（退回单参数）
+static bool boil_fit_group(int8_t m, BoilFit *out) {
+  out->ok = false;
+  uint16_t n = 0, minw = 0xFFFF, maxw = 0;
+  double sw = 0, st = 0, sww = 0, swt = 0;
+  for (uint16_t i = 0; i < boil_count; i++) {
+    if (m >= 0 && boil_rec[i].m != (uint8_t)m) continue;
+    double w = boil_rec[i].w, t = boil_rec[i].t;
+    n++;
+    sw += w; st += t; sww += w * w; swt += w * t;
+    if (boil_rec[i].w < minw) minw = boil_rec[i].w;
+    if (boil_rec[i].w > maxw) maxw = boil_rec[i].w;
+  }
+  if (n < 20) return false;
+  if ((uint16_t)(maxw - minw) < 15) return false;
+  double den = (double)n * sww - sw * sw;
+  if (den > -1e-6 && den < 1e-6) return false;
+  double b = ((double)n * swt - sw * st) / den;
+  double a = (st - b * sw) / (double)n;
+  if (b <= 0 || a < 0) return false;  // 负截距：没有固定开销，两参数没有意义
+  out->ok = true;
+  out->a = (float)a;
+  out->b = (float)b;
+  return true;
+}
 
-  uint16_t ratio_x10 = (uint16_t)((boil_sec * 10L) / dispense_sec);
-  if (ratio_x10 < 5 || ratio_x10 > 500) return;    // 系数 0.5~50，排除异常
+void log_update_fit() {
+  boil_fit_group(-1, &boil_fit[0]);
+  boil_fit_group(0, &boil_fit[1]);
+  boil_fit_group(1, &boil_fit[2]);
+  boil_fit_group(2, &boil_fit[3]);
+}
+
+// ===== 记录一次烧开：原始两秒 + 档位 + 点火方式 =====
+void log_boil_complete(uint16_t water_sec, uint16_t boil_sec, uint8_t level, uint8_t method) {
+  if (water_sec < 1 || water_sec > 200) return;
+  if (boil_sec < 10 || boil_sec > 3600) return;
+  // 比值闸门 0.5~50：挡住“灯没亮就开烧 / 灯一直没灭”的异常样本
+  uint32_t ratio_x10 = (uint32_t)boil_sec * 10UL / water_sec;
+  if (ratio_x10 < 5 || ratio_x10 > 500) return;
 
   if (boil_count < BOIL_MAX) {
-    boil_ratio[boil_count++] = ratio_x10;
+    boil_count++;
   } else {
-    memmove(boil_ratio, boil_ratio + 1, (BOIL_MAX - 1) * 2);
-    boil_ratio[BOIL_MAX - 1] = ratio_x10;
+    memmove(boil_rec, boil_rec + 1, (BOIL_MAX - 1) * sizeof(BoilRec));
   }
+  BoilRec *r = &boil_rec[boil_count - 1];
+  r->w = water_sec;
+  r->t = boil_sec;
+  r->lv = level;
+  r->m = method;
+
+  boil_last_w = water_sec;
+  boil_last_t = boil_sec;
+  boil_last_lv = level;
+  boil_last_m = method;
+
   log_update_avg();
+  log_update_fit();
 
   if (!fs_ready) return;
-  File f = LittleFS.open("/boil.dat", "w");
-  if (f) {
-    f.write((uint8_t *)boil_ratio, boil_count * 2);
-    f.close();
+  File f = LittleFS.open(BOIL_FILE, "w");
+  if (!f) return;
+  uint32_t magic = BOIL_MAGIC;
+  f.write((uint8_t *)&magic, 4);
+  f.write((uint8_t *)boil_rec, boil_count * sizeof(BoilRec));
+  f.close();
+}
+
+// 同水量桶：从最新往回找最多 cap 条，|w - 目标| ≤ 15%
+static uint8_t collect_bucket(uint16_t w, int8_t m, uint16_t *out, uint8_t cap) {
+  uint8_t n = 0;
+  uint16_t tol = (w * 15) / 100;
+  if (tol < 2) tol = 2;  // ±15% 才算同水量：8 档(29秒)与 10 档(36秒)差 7 秒，不会互相混入
+  for (int i = (int)boil_count - 1; i >= 0 && n < cap; i--) {
+    if (m >= 0 && boil_rec[i].m != (uint8_t)m) continue;
+    uint16_t d = (boil_rec[i].w > w) ? (boil_rec[i].w - w) : (w - boil_rec[i].w);
+    if (d > tol) continue;
+    out[n++] = boil_rec[i].t;
   }
+  return n;
 }
 
-// 预估烧水时间：当前档位的放水秒数 × 平均系数
-uint16_t log_boil_estimate(uint16_t dispense_sec) {
-  if (boil_avg_ratio == 0 || dispense_sec < 1) return 0;
-  return (uint16_t)((boil_avg_ratio * (uint32_t)dispense_sec) / 10);
+static uint16_t median_small(uint16_t *a, uint8_t n) {
+  for (uint8_t i = 1; i < n; i++) {
+    uint16_t v = a[i];
+    int8_t j = (int8_t)i - 1;
+    while (j >= 0 && a[j] > v) { a[j + 1] = a[j]; j--; }
+    a[j + 1] = v;
+  }
+  return a[n / 2];
 }
 
-// 网页显示用：返回平均系数（×10）
+// ===== 预估烧水总时长（灯亮 → 灯灭，含放水段）=====
+// method = 点火方式（0/1/2）；返回 0 表示还没有可用数据
+uint16_t log_boil_estimate(uint16_t water_sec, uint8_t method) {
+  boil_est_src_code = 0;
+  if (water_sec < 1) return 0;
+
+  // 1) 同水量实测中位数（同点火方式优先）
+  uint16_t buf[9];
+  uint8_t n = collect_bucket(water_sec, (int8_t)method, buf, 9);
+  if (n < 3) n = collect_bucket(water_sec, -1, buf, 9);
+  if (n >= 3) {
+    boil_est_src_code = 3;
+    return median_small(buf, n);
+  }
+
+  // 2) 两参数拟合（同点火方式优先，否则全体）
+  int8_t idx = (method <= 2) ? (int8_t)(method + 1) : 0;
+  BoilFit *fit = NULL;
+  if (boil_fit[idx].ok) fit = &boil_fit[idx];
+  else if (boil_fit[0].ok) fit = &boil_fit[0];
+  if (fit) {
+    long est = lroundf(fit->a + fit->b * (float)water_sec);
+    if (est < 10) est = 10;
+    if (est > 3600) est = 3600;
+    boil_est_src_code = 2;
+    return (uint16_t)est;
+  }
+
+  // 3) 全局平均比
+  if (boil_avg_ratio == 0) return 0;
+  uint32_t est = (uint32_t)boil_avg_ratio * water_sec / 10UL;
+  if (est < 10) est = 10;
+  if (est > 3600) est = 3600;
+  boil_est_src_code = 1;
+  return (uint16_t)est;
+}
+
+// ===== 清除全部学习样本（清日志时调用）=====
+void log_boil_clear() {
+  if (fs_ready) LittleFS.remove(BOIL_FILE);
+  boil_count = 0;
+  boil_avg_ratio = 0;
+  boil_last_w = 0;
+  boil_last_t = 0;
+  boil_last_lv = 0;
+  boil_last_m = 0;
+  for (uint8_t i = 0; i < 4; i++) boil_fit[i].ok = false;
+  boil_est_src_code = 0;
+}
+
+// 网页显示用
 uint16_t log_boil_avg() {
   return boil_avg_ratio;
 }
 
-uint8_t log_boil_count() {
+uint16_t log_boil_count() {
   return boil_count;
 }
 
@@ -126,7 +285,7 @@ void truncate_keep_half(const char *path, size_t keep) {
 }
 
 // ===== 雷达记录（独立模块）：每次有人经过追加一行 "[MM-DD 周X] HH:MM" 到 /radar.txt =====
-// 规则：60 秒内重复触发只记一次；NTP 无效不记；操作进行中雷达本身已忽略；超 80KB 截断保留后半段（约 1 个月）。与 /log.txt、/boil.dat 完全独立。
+// 规则：60 秒内重复触发只记一次；NTP 无效不记；操作进行中雷达本身已忽略；超 80KB 截断保留后半段（约 1 个月）。与 /log.txt、/boil2.dat 完全独立。
 unsigned long radar_last_ms = 0;
 
 void radar_log() {
