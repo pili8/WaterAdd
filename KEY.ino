@@ -5,21 +5,20 @@ unsigned long last_kettle_event = 0;  // 上次水壶事件时间戳，用于 KE
 // ---------- 屏幕点亮规则（短按 / 雷达共用，2026-12-11 定稿）----------
 // · 到就亮：屏幕灭着时来了触发（短按或雷达）→ 点亮；人在附近活动 → 只续命不重绘（不闪）
 // · 时钟 15 秒；壶里有烧开过的水 → 每次点亮先显示喝水图标 5 秒，再显示时钟（图标不续命）
-// · 防烧屏：一次连续点亮满 60 秒强制熄灭；之后要安静 ≥30 秒（人走了）才会再亮。正常超时熄灭不受此限
+// · 防烧屏：一次连续点亮满 60 秒强制熄灭；之后要雷达安静 ≥30 秒（人真的走了）才会再亮。正常超时熄灭不受此限
 // · 雷达触发 = 模块高电平持续 0.8s 的上升沿；人在动时每 2~3 秒一次，所以"灭"必然意味着 ≥15 秒没人动
 const unsigned long CLOCK_SEC = 15, ICON_SEC = 5, SCREEN_MAX_MS = 60000UL, QUIET_AFTER_CAP_MS = 30000UL;
 unsigned long icon_start = 0;         // 图标阶段起始时刻
 bool icon_active = false;             // 是否处于图标阶段（到点自然失效，不依赖截止时刻）
 bool screen_capped = false;           // 因连续亮满上限被强制熄灭，等待安静期
 unsigned long screen_lit_since = 0;   // 本次点亮开始时刻（跨"图标→时钟"连续计算）
-unsigned long screen_off_at = 0;      // 最近熄灭时刻
 unsigned long last_radar_ms = 0;      // 最近雷达触发时刻
+unsigned long radar_gap_ms = 0;       // 本次触发距上一次触发的间隔（安静期判断用：人在旁边时它一直很小）
 // bool clock_on_screen 声明在 WaterAdd.ino（拼接顺序：主文件在前，KEY.ino 的变量对主文件不可见）
 
 void screenOff() {
   OLED_ticker.detach();  // 清掉可能残留的灭屏/切图定时器，防止它到点误杀下一次点亮
   clock_on_screen = false;
-  screen_off_at = millis();
   u8g2.clearBuffer();
   u8g2.sendBuffer();
 }
@@ -51,7 +50,7 @@ void showClock() {  // 时钟阶段：灭着→画；亮着→续命；续命时
   OLED_ticker.detach();
   OLED_ticker.once_ms_scheduled(CLOCK_SEC * 1000, []() {  // 15 秒后灭屏：只在操作进行中才保留画面
     if (!op_busy()) screenOff();
-    else { clock_on_screen = false; screen_off_at = millis(); }
+    else { clock_on_screen = false; }
   });
 }
 
@@ -64,7 +63,8 @@ void lightScreen(bool from_radar) {  // 短按 / 雷达的统一入口
     screen_lit_since = s;
     return;
   }
-  if (from_radar && screen_capped && millis() - screen_off_at < QUIET_AFTER_CAP_MS) return;  // 强制熄灭后：安静 30 秒才再亮
+  // 强制熄灭后：要雷达安静满 30 秒（人走了）才再亮。原来算的是"距灭屏 30 秒"，人一直在旁边也会每 90 秒重新点亮一次
+  if (from_radar && screen_capped && radar_gap_ms < QUIET_AFTER_CAP_MS) return;
   if (yzuv == 2 && boiled && !clock_on_screen) {
     // 新的一次点亮 + 有烧开过的水 → 先喝水图标 5 秒，再时钟（同一次点亮，连续计时）
     screen_capped = false;
@@ -170,6 +170,7 @@ void attachLongPressStop12() {
 void attachLongPressStart13() {
   if (millis() - boot_ready_at < 25000UL) return;  // 开机 25 秒内忽略：LD1030 上电要 10~20 秒才稳定，这段电平不可信
   if (op_busy()) return;         // 操作进行中，雷达不干扰（完成提醒响铃中仍可亮屏看时钟）
+  radar_gap_ms = last_radar_ms ? millis() - last_radar_ms : QUIET_AFTER_CAP_MS;  // 先算间隔再更新时刻；开机后首次触发视为已安静
   last_radar_ms = millis();
   radar_edges++;
   radar_log();           // 有人经过 → 记一笔（独立模块：60 秒门限、NTP 无效不记）
