@@ -33,16 +33,18 @@ BIN = os.path.join(ROOT, 'build', 'cli', 'WaterAdd.ino.bin')
 ESPOTA = os.path.join(ROOT, 'tools', 'espota.py')
 ARDUINO_CLI = r'C:\Users\Gm\AppData\Local\Programs\Arduino IDE\resources\app\lib\backend\resources\arduino-cli.exe'
 FQBN = 'esp8266:esp8266:d1_mini'
+VAULT = r'D:\AI\AiPC\vault'          # 密钥目录（仓库外）：WaterAdd.h + _shared.h
+VAULT_HDR = os.path.join(VAULT, 'WaterAdd.h')
 NEW_MARKERS = ['id="tbBtn"', 'id="live"', 'cfWater']   # v4.8 页面特征，用于确认烧录成功
 
 
 def read_password():
-    p = os.path.join(ROOT, 'config.h')
+    p = VAULT_HDR
     if not os.path.exists(p):
-        sys.exit('找不到 config.h（WiFi/OTA 密码文件，不提交 git）')
+        sys.exit(f'找不到 {p}（密钥目录里的本项目配置，见 D:\\AI\\AiPC\\vault\\README.md）')
     m = re.search(r'#define\s+OTA_PASSWORD\s+"([^"]*)"', open(p, encoding='utf-8', errors='ignore').read())
     if not m:
-        sys.exit('config.h 里没有 #define OTA_PASSWORD "..."')
+        sys.exit(f'{p} 里没有 #define OTA_PASSWORD "..."')
     return m.group(1)
 
 
@@ -94,7 +96,15 @@ def scan(host, device_ip):
 
 def build():
     cli = ARDUINO_CLI if os.path.exists(ARDUINO_CLI) else 'arduino-cli'
-    cmd = [cli, 'compile', '--fqbn', FQBN, '--build-path', os.path.join(ROOT, 'build', 'cli'), '--warnings', 'all', ROOT]
+    if not os.path.exists(VAULT_HDR):
+        sys.exit(f'找不到 {VAULT_HDR}（密钥目录，见 D:\\AI\\AiPC\\vault\\README.md）')
+    # 密钥目录用 compiler.*.extra_flags 注入头文件搜索路径（arduino-cli 的 FQBN 里塞不了 -I，
+    # build.extra_flags 会被平台定义整体覆盖，只有 compiler.*.extra_flags 是追加）
+    inc = '-I' + VAULT.replace('\\', '/')
+    cmd = [cli, 'compile', '--fqbn', FQBN,
+           '--build-property', f'compiler.cpp.extra_flags={inc}',
+           '--build-property', f'compiler.c.extra_flags={inc}',
+           '--build-path', os.path.join(ROOT, 'build', 'cli'), '--warnings', 'all', ROOT]
     print('>> 编译：', ' '.join(cmd))
     r = subprocess.run(cmd, capture_output=True, text=True, encoding='utf-8', errors='replace')
     tail = (r.stdout + r.stderr)

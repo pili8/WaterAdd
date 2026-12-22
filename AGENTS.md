@@ -33,7 +33,7 @@ python tools/ota_flash.py --scan       # 找设备（默认 IP 192.168.8.143）
 - **默认只编译，不烧录。只有用户明确说"烧录"才执行 `--flash`。**（用户要求）
 - 只用 `arduino-cli`（路径见 docs/flashing.md）编译到 `build/cli/`；**不要**用 `build/debug/`（Arduino IDE 的过期产物）。
 - OTA 握手走 UDP 8266，设备反向连电脑；**TCP 8266 不监听是正常的**，别用它判断 OTA 是否可用。
-- 密码只从 `config.h` 读，不打印、不进命令行。
+- 密码只从密钥目录读，不打印、不进命令行。**配置已迁到仓库外**：本项目配置在 `D:\AI\AiPC\vault\WaterAdd.h`（首行 `#include "_shared.h"`，WiFi 共用），项目里**没有** config.h（2026-12-22 迁走）。`ota_flash.py` 用 `--build-property compiler.cpp.extra_flags=-ID:/AI/AiPC/vault` 注入头文件路径（`build.extra_flags` 会被平台覆盖，别用）；`_shared.h` 里 WiFi 密码宏名是 `WIFI_PASS`（不是 WIFI_PASSWORD）。新电脑需手动拷贝 vault。
 - 本机 Tailscale 抢了 192.168.8.0/24 路由，所有探测必须绑定 192.168.8.20（脚本已处理）。
 - 设备 IP 是 DHCP，会变（2026-12-20 实测从 192.168.8.143 变成 **192.168.8.71**）；连不上先 `python tools/ota_flash.py --scan`，别死盯 .143。
 

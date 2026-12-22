@@ -23,3 +23,7 @@ desktop.ini
 
 # 敏感配置（如果以后用 config.h 方案）
 config.h
+
+# Python ����
+__pycache__/
+*.pyc

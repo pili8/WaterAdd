@@ -9,7 +9,7 @@ Servo myservo1;  // 设置舵机名称
 #include <ESP8266WiFi.h>
 #include <ArduinoOTA.h>
 #include <EEPROM.h>
-#include "config.h"  // 本地配置（WiFi/OTA 密码），不提交 git
+#include "WaterAdd.h"  // 本地配置（WiFi/OTA 密码/巴法云）：值在 D:\AI\AiPC\vault\WaterAdd.h，不进仓库
 #include <ESP8266WebServer.h>
 ESP8266WebServer web_server(80);  // 网页控制服务（实现见 web.ino）
 
@@ -42,7 +42,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.9.20"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.9.21"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -134,7 +134,7 @@ U8G2_SSD1306_128X64_NONAME_F_HW_I2C u8g2(U8G2_R0, /* reset=*/U8X8_PIN_NONE, /* c
 
 // WiFi 信息从 config.h 读取（本地文件，不提交 git）
 const char *ssid = WIFI_SSID;
-const char *password = WIFI_PASSWORD;
+const char *password = WIFI_PASS;  // _shared.h 里叫 WIFI_PASS（原 config.h 叫 WIFI_PASSWORD）
 
 bool op_busy()  // 有操作在执行（按压/甩/放水倒计时/烧水监控任一）——命令、手动舵机、状态回显都用这个判断
 {

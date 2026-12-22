@@ -71,7 +71,7 @@
    #define BEMFA_UID "your_bemfa_uid"
    #define BEMFA_APPID "your_bemfa_appid"
    #define BEMFA_SECRETKEY "your_bemfa_secretkey"
-   #define BEMFA_TOPIC "waterAdd002"
+   #define BEMFA_TOPIC   "your_bemfa_topic"
    #define BEMFA_DEFAULT_LEVEL 8
    ```
 2. 根据实际硬件调整 `down`（舵机按下角度）、`down_max`（深压角度）等参数。
@@ -332,6 +332,13 @@ WaterAdd/
   - 加：`radar_sample_tick()` 每 100ms 读一次 GPIO13，电平跳变记一行 `[日期] HH:MM:SS lvl=N 持续ms=N` 到 `/rd.txt`，接口 `/rd`，清空 `/clrrd`
   - 目的：区分「没人时电平卡高（模块/供电）」和「没人时正常回落、只是偶发跳高（干扰）」
   - 仍是只采样不改逻辑；正式记录、亮屏、雷达判断都没动
+- **v4.9.21**（2026-12-22，密码迁到仓库外 vault）：
+  - 改：删除项目内 `config.h`，配置统一放 `D:\AI\AiPC\vault\WaterAdd.h`（首行 `#include "_shared.h"`，WiFi 共用）；`main` 改为 `#include "WaterAdd.h"`
+  - 改：`ota_flash.py` 用 `--build-property compiler.cpp.extra_flags=-ID:/AI/AiPC/vault` 注入头文件路径；`build.extra_flags` 会被平台定义整体覆盖，不可用
+  - 清：`_shared.h` 里 WiFi 密码宏名为 `WIFI_PASS`，源码引用已同步
+  - 清：仓库内残留的真实值（`mqtt.ino`/`README` 的巴法云主题名、`docs/flashing.md` 的 WiFi 名称）改成占位符
+  - 加：`SECRETS_README.md` 指路（不含密码，可随仓库公开）
+  - 验证：全项目扫描 vault 中 7 个真实值，项目内（不含 .git/build）零命中；`config.h` 历史从未提交过
 - **v4.9.16**（2026-12-20，复查修复：烧水计时起点 + 只加热估算 + 五处小问题）：
   - 修（误报）：`heat_start_ms` 只在"加热灯亮"时记录、从不清零。上一次烧水被中途停止（或手动压过加热键）后灯仍亮着，再做一次"只接水"，`dzji_up` 会启动烧水监控并沿用上一次起点，一算就超 900 秒 → 立刻误报"加热异常"并连响 20 声。现在 `dzji_down` 每次开始操作先清零，监控起点只可能来自本次
   - 修（估算）：只加热没有放水，但 `water_start_ms` 照记，`cur_water_sec` 变成"按压那 3~7 秒"，被当水量去估算 → 倒计时一两分钟就显示"已超时"。现在只加热不记放水起点（`cur_water_sec=0`），新增统一口径 `est_water_sec()`：本次实际放水 → 上一次实际放水量 `boil_last_w` → 档位换算值；屏幕 `jiui2` 与网页 `/state` 共用，不再两处各算各的
