@@ -456,7 +456,7 @@ input[type=range]{touch-action:pan-y}
 <div class="cv-div"></div>
 <div class="cv-srow"><div class="cv-sum" id="xtT">今天 · —</div></div>
 <div class="tl" id="xt"></div>
-<div class="tl-x"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>
+<div class="tl-x"><span>0</span><span>3</span><span>6</span><span>9</span><span>12</span><span>15</span><span>18</span><span>21</span><span>24</span></div>
 <div class="cv-lg2"><span><i></i>停留</span><span class="p"><i></i>路过</span><span class="b"><i></i>烧水</span></div>
 </div>
 <div class="fold"><div class="fold-hd" onclick="this.parentElement.classList.toggle('open')"><span class="fold-t"><div class="ic" style="background:var(--gs);color:var(--grn)"><svg viewBox="0 0 24 24"><path d="M5 20v-7M12 20V5M19 20v-5"/></svg></div><span class="ft-n">烧水记录</span><small id="bSum">今日 --</small></span><span class="fold-cv">▾</span></div><div class="fold-bd">
@@ -1272,6 +1272,9 @@ void web_setup()  // 启动网页服务（在 setup() 末尾调用；按原设�
   web_server.on("/clearlog", handleClearLog);
   web_server.on("/radar", handleRadar);
   web_server.on("/clearradar", handleClearRadar);
+  web_server.on("/radar2", handleRadar2);  // 雷达持续时长诊断（v4.9.18 临时，排查后删除）
+  web_server.on("/rd", handleRd);           // 雷达原始波形采样（v4.9.20 临时，排查后删除）
+  web_server.on("/clrrd", []() { if (!web_auth()) return; rd_clear(); web_server.send(200, "text/plain", "ok"); });
   web_server.on("/clearyzuv", handleClearYz);
   web_server.on("/mute", handleMute);
   web_server.on("/screen", handleScreen);

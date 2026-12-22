@@ -42,7 +42,7 @@ OneButton KEY12(12, true);   // 接近开关，烧水壶，触发时低电平
 
 int beepING = 0;     // 蜂鸣器模式；0为低电平触发，1为高电平触发。
 #define up 0         // 舵机复位角度
-#define FW_VERSION "4.9.17"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
+#define FW_VERSION "4.9.20"  // 固件版本（唯一来源）：网页角标、/state.ver 都从这里取。改代码必须同步 +1，并在 README 记录、打 git tag
 int down = 115;      // 舵机按下角度（2026-12-02 网页标定）
 int down_max = 160;  // 舵机深压角度，渐进按压上限（2026-12-02 网页标定）
 int drop1 = down_max - 3;  // 【甩】第 1 档角度 = 深压角度 -3°
@@ -98,6 +98,15 @@ int uvww_didh = 4;                                // 水位低档 ，百分比�
 int uvww_gcdh = 8;                                // 水位高档 ，百分比，最大10档
 // 雷达诊断：原始电平（/state.rl，调试卡实时显示——人离开应为低、挥手应变高）与开机以来触发次数（/state.re）
 int radar_raw = 0, radar_edges = 0;
+// 雷达持续时长诊断（v4.9.18，临时）：每次触发记录高电平持续毫秒数到 /radar2.txt，用来区分"真人 2~5 秒"和"干扰短脉冲"
+unsigned long radar_high_start = 0;   // 本轮高电平开始时刻（0 = 当前为低）
+unsigned long radar_high_ms = 0;      // 本轮高电平持续毫秒
+bool radar_high_open = false;         // 本轮是否还没结束
+// 雷达原始波形采样（v4.9.20，临时）：每 100ms 读一次 GPIO13，跳变就记一笔，用来区分"没人时卡高"和"没人时正常低"
+unsigned long rd_next_ms = 0;         // 下次采样时刻
+int rd_prev_lvl = -1;                 // 上次采样电平（-1 = 还没采过）
+unsigned long rd_run_start = 0;       // 当前电平段起始时刻
+unsigned int rd_run_count = 0;        // 本次开机写入的采样行数（用来控制文件大小）
 int default_level = 8;                           // 「默认档位」（EEPROM 地址11，1~10，默认8）：语音"开始自动烧水/开始接水"、云端"打开饮水机"都用它；网页「按键默认档位」行可设
 int uvww_s = (uvww_didh * uvww_max + 5) / 10;  // 将水位档位映射到实际时间（四舍五入，避免截断）
 
@@ -622,6 +631,8 @@ void loop() {
   KEY12.tick();
   KEY13.tick();
   radar_raw = digitalRead(13);  // 雷达原始电平（调试卡显示用）
+  radar_diag_tick();            // 雷达持续时长诊断（v4.9.18 临时）：电平变化时记一条持续毫秒
+  radar_sample_tick();          // 雷达原始波形采样（v4.9.20 临时）：每 100ms 采一次，跳变记一笔
   RX_su();              //串口接受
   wifi_retry_tick();  // 热点兜底模式下继续尝试连家里 WiFi（连上自动关热点）
   if (!ota_ready && WiFi.status() == WL_CONNECTED) {  // 开机 45 秒内没连上 WiFi 的补启动：连上后再开 OTA，否则永远只能 USB 烧录

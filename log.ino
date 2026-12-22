@@ -309,6 +309,100 @@ void radar_log() {
 }
 
 
+// ===== 雷达持续时长诊断（v4.9.18 临时，排查后删除）=====
+// 目的：区分"真人触发（LD1030 走人后高电平保持 2~5 秒）"和"干扰短脉冲（可能只有几百毫秒）"。
+// 做法：loop 里每次电平变化记一笔，高电平结束时写一行 "[MM-DD 周X] HH:MM:SS ms=NNNN" 到 /radar2.txt。
+// 不参与任何判断（不改亮屏、不改雷达记录），只采样；超 80KB 截断保留后半段。
+void radar_diag_tick() {
+  unsigned long now = millis();
+  if (radar_raw == 1) {
+    if (!radar_high_open) {  // 上升沿：开始计时
+      radar_high_open = true;
+      radar_high_start = now;
+    }
+    return;
+  }
+  if (radar_high_open) {  // 下降沿：这一轮高电平结束，写一笔持续时长
+    radar_high_open = false;
+    radar_high_ms = now - radar_high_start;
+    if (!ntp_is_valid() || !fs_ready) return;
+    File f = LittleFS.open("/radar2.txt", "a");
+    if (!f) return;
+    f.print("[" + ntp_date_str() + "] " + ntp_time_str() + ":" + (ntp_second() < 10 ? "0" : "") + String(ntp_second()) + " ms=" + String(radar_high_ms) + "\n");
+    f.close();
+    if (f.size() > 81920) truncate_keep_half("/radar2.txt", 40960);
+  }
+}
+
+// 诊断数据读取：只返回最近 N 行（按行截断，避免一次读进大文件）
+void handleRadar2()  // /radar2?token=：雷达持续时长诊断数据
+{
+  if (!web_auth()) return;
+  if (!fs_ready) { web_server.send(200, "text/plain", ""); return; }
+  File f = LittleFS.open("/radar2.txt", "r");
+  if (!f) { web_server.send(200, "text/plain", ""); return; }
+  size_t sz = f.size();
+  size_t start = sz > 20000 ? sz - 20000 : 0;  // 只取尾部 20KB（约最近几千条）
+  f.seek(start);
+  String s = "";
+  while (f.available() && s.length() < 20000) s += (char)f.read();
+  f.close();
+  if (start > 0) {  // 丢掉可能被截断的第一行
+    int nl = s.indexOf('\n');
+    if (nl >= 0) s = s.substring(nl + 1);
+  }
+  web_server.send(200, "text/plain", s);
+}
+
+// ===== 雷达原始波形采样（v4.9.20 临时，排查后删除）=====
+// 每 100ms 读一次 GPIO13；电平一变就写一行 "[MM-DD 周X] HH:MM:SS lvl=N 持续ms=NNNN"，写 /rd.txt。
+// 目的：区分 ① 没人时电平卡在高（模块/供电问题）  ② 没人时正常回落、只是偶发跳高（干扰）。
+// 每次开机最多写 20000 行（约 400KB，够 30 分钟以上），只为观察，不参与任何判断。
+void radar_sample_tick() {
+  unsigned long now = millis();
+  if (now < rd_next_ms) return;
+  rd_next_ms = now + 100;
+  int lvl = digitalRead(13);
+  if (rd_prev_lvl < 0) {  // 首次采样：只记起点
+    rd_prev_lvl = lvl;
+    rd_run_start = now;
+    return;
+  }
+  if (lvl == rd_prev_lvl) return;  // 没有变化，不记
+  unsigned long run = now - rd_run_start;
+  rd_prev_lvl = lvl;
+  rd_run_start = now;
+  if (!fs_ready || rd_run_count >= 20000) return;
+  if (!ntp_is_valid()) return;
+  File f = LittleFS.open("/rd.txt", "a");
+  if (!f) return;
+  f.print("[" + ntp_date_str() + "] " + ntp_time_str() + ":" + (ntp_second() < 10 ? "0" : "") + String(ntp_second()) +
+          " lvl=" + String(lvl) + " 持续ms=" + String(run) + "\n");
+  f.close();
+  rd_run_count++;
+}
+
+void handleRd()  // /rd?token=：雷达原始波形采样数据（v4.9.20 临时）
+{
+  if (!web_auth()) return;
+  if (!fs_ready) { web_server.send(200, "text/plain", ""); return; }
+  File f = LittleFS.open("/rd.txt", "r");
+  if (!f) { web_server.send(200, "text/plain", ""); return; }
+  size_t sz = f.size();
+  size_t start = sz > 40000 ? sz - 40000 : 0;
+  f.seek(start);
+  String s = "";
+  while (f.available() && s.length() < 40000) s += (char)f.read();
+  f.close();
+  if (start > 0) { int nl = s.indexOf('\n'); if (nl >= 0) s = s.substring(nl + 1); }
+  web_server.send(200, "text/plain", s);
+}
+
+void rd_clear() {  // 清空波形采样文件（换一轮测试时用）
+  rd_run_count = 0;
+  if (fs_ready) LittleFS.remove("/rd.txt");
+}
+
 void radar_clear() {
   if (fs_ready) LittleFS.remove("/radar.txt");
 }

@@ -96,6 +96,11 @@ int ntp_hour() {
   return (ntp_epoch() % 86400UL) / 3600;
 }
 
+int ntp_second() {  // 秒（仅雷达持续时长诊断用，正式记录不带秒）
+  if (!ntp_valid) return -1;
+  return ntp_epoch() % 60;
+}
+
 int ntp_minute() {
   if (!ntp_valid) return -1;
   return (ntp_epoch() % 3600) / 60;
